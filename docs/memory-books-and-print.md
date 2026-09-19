@@ -44,6 +44,53 @@ What does not:
   timestamps are the obvious source, and are missing or wrong often enough that the traveller must be able
   to reorder by hand.
 
+## Match what we know, ask about what we do not
+
+The part that makes this more than a photo printer. A traveller who never planned anything uploads what
+they captured; the system **recognises what it already holds, and asks about what it does not** — and the
+answers populate the itinerary data for whoever plans that place next.
+
+### Matching
+
+A photo tagged "Mawlynnong" should attach to the seeded Mawlynnong, and a souvenir the traveller names
+should attach to the `collectibles` row we already hold for it — the village stamp, the park passport, the
+museum's book. When we recognise it, the book composes itself: the collectible gets its proper name, its
+`where_to_get`, its kind and its icon, with nothing for the traveller to type.
+
+The matching itself is the same shared problem as candidate places: a typed name is a search string, never
+a fact. Coordinates beat names where a photo carries them, since people spell places many ways and
+`wbsearchentities` cheerfully returns a genus of insects for "Agra".
+
+### Asking
+
+What we cannot match is the valuable part. "You photographed something at Kibber we do not have — what is
+it? Where did you get it? Could someone else find it?" Those three answers are exactly the shape of a
+`collectibles` row (`name`, `where_to_get`, `kind`), and the traveller is the one person qualified to give
+them, because they were standing there.
+
+The incentive is what makes this work, and it is worth being explicit about: **they are not filling in a
+form to help us.** They are captioning their own keepsake before it gets printed, at the one moment they
+care most about getting the details right. The dataset improves as a by-product.
+
+### The rule that must not bend
+
+**A submission is a candidate, never a fact.** `CLAUDE.md` already insists seeded collectibles be real and
+verifiable, because sending someone hunting for a stamp table that does not exist wastes their day. A
+user-reported souvenir has had no such check, and print orders give a reason to report things loosely —
+somebody will name a shop, or something they bought once from a stall that has since gone.
+
+So: it lands in the same candidate table as reported places, shown as "a traveller reported…" and kept out
+of planned itineraries until reviewed. Corroboration by coordinates, not by name string. Promotion to
+`collectibles` is a human step. Their *own* book can show what they said immediately — it is their memory,
+and no one else is misled by it.
+
+### Why this is the strongest argument for one app
+
+The two halves feed each other. Every uploaded journey tells the planner which places people actually go
+to, in what order, in what season, and what they found there that we never listed. A planner alone gets its
+data from seeding; a planner with this gets it from travellers. That loop only exists if both live in one
+application.
+
 ## The print shop
 
 Order the book as a physical object, and other things made from the same photos: posters, diaries, cards.
@@ -87,14 +134,19 @@ Order the book as a physical object, and other things made from the same photos:
 
 1. **Passport without an itinerary** — the whole idea is worthless if the book cannot exist without a plan,
    and this part is free to build against what already works.
-2. **Place resolution shared with the candidate-places idea** — build it once.
-3. **PDF generation, as a queued job** — useful on its own, since "download my passport" is already asked
+2. **Place and collectible resolution, shared with the candidate-places idea** — build it once. This is the
+   matching half, and it is what makes an uploaded journey compose itself rather than be typed out.
+3. **The questions, and the candidate table behind them** — the contribution loop. Worth building before
+   print, because it is the part that improves the product for everyone, and it needs no payment provider.
+4. **PDF generation, as a queued job** — useful on its own, since "download my passport" is already asked
    for and the browser dialog does not produce a shareable file.
-4. **Print and payments last** — the only part with money, obligations and an outside dependency, and the
+5. **Print and payments last** — the only part with money, obligations and an outside dependency, and the
    only part that cannot be undone quietly if it turns out nobody wants it.
 
 ## Open questions
 
+- How much do we ask? Every unmatched thing is a question, and a traveller with forty photos will abandon
+  forty questions. Likely answer: ask about what they are actually printing, and let the rest go untagged.
 - Does an uploaded journey compete in the photo competition (`CLAUDE.md`, "Planned: travellers as a source
   of data")? They are the same photos, and the answer decides whether consent is asked once or twice.
 - Is the print catalogue ours or the partner's? Offering every product a print API exposes is the fastest
