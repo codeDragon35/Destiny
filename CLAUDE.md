@@ -296,6 +296,59 @@ Open questions before building it:
 - A state without a verified, licensed recording shows no player rather than a wrong or generic one — the
   same rule the photo pipeline follows.
 
+## Planned: travellers as a source of data
+
+Two ideas that share a mechanism — travellers already upload photos and notes as memories, and that content
+is currently a private keepsake. Both turn it into something the whole app benefits from. Neither is built.
+
+### Places we do not have
+
+The seeded dataset will always trail where people actually go. A traveller who visits somewhere unmapped,
+photographs it and names it is telling us about a gap: **that submission is the signal for what to seed
+next**. The same is true of collectibles — the stamps and visitor passports we list come from what is
+findable online, and a traveller who finds one at a place we never listed knows something we do not.
+
+The shape: a memory can be attached to a **named place that does not exist yet**, capturing the name, a
+photo, coordinates from the photo's EXIF or the device, and optionally "you can collect something here".
+That becomes a *candidate*, not a place — a separate table, never joined into `places` by the app.
+
+Rules this has to follow, all of which follow from how the seeded data already works:
+
+- **Candidates are never shown as facts.** `CLAUDE.md` already insists seeded collectibles be real and
+  verifiable, because sending someone hunting for a stamp table that does not exist wastes their day. A
+  user-submitted one has had no such check. Show them as "a traveller reported…", clearly separated from
+  verified data, or do not show them at all until reviewed.
+- **Promotion to `places` is a human step**, with the same Wikidata QID verification every seeded place
+  gets. The name a traveller types is a search string, and name search is exactly what shipped a Jerusalem
+  photo to a Xi'an place.
+- **Corroboration before confidence.** One report is an anecdote; several independent reports at the same
+  coordinates are evidence. Cluster by distance (PostGIS makes this cheap) rather than by name string,
+  since people will spell the same place many ways.
+- **Moderation is not optional.** Anything user-submitted and publicly visible needs a report path and a
+  way to take content down.
+
+### Photo competition
+
+Travellers who went to the same place compete on photographs: upload, others like, the highest-liked photo
+wins and its author is **featured on the home page**. It gives the memories a reason to be public, and it
+produces exactly the photography the app is short of — every place without a Wikidata QID currently renders
+a gradient.
+
+Open questions, the first two blocking:
+
+- **A winning photo on the home page is a publishing decision.** It needs explicit consent at upload, and
+  the right to take it down. A memory uploaded as a private keepsake must not silently become a public
+  entry; competing is opt-in, per photo.
+- **Voting invites gaming.** Likes from signed-in accounts only, one per user per photo, and a competition
+  scoped to a place and a period so a single early entry cannot hold the page forever.
+- Licensing: decide what the app is allowed to do with an entry beyond displaying it — in particular
+  whether a winning photo can illustrate the place for everyone, which is the outcome most worth having.
+- People photograph people. A featured photo needs the same care about identifiable faces that any
+  published image does.
+
+Both ideas depend on **user avatars** below — a competition with two-letter initials as its leaderboard is
+not much of a prize.
+
 ## Planned: user avatars
 
 Travellers should have an avatar rather than the two-letter initials currently shown in the sidebar and on
