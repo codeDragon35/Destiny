@@ -411,6 +411,13 @@ Rules the algorithm enforces, each of which is easy to regress:
   that, the arriving city spent its single allotted day on the road and its places were never scheduled —
   and *adding days did not help*, which made the shortfall impossible for a traveller to act on. Travel days
   come out of the requested budget: asking for two days gets two, one of which may be entirely on the road.
+- **The trip starts and ends where the traveller does.** An optional origin (any seeded city, asked on the
+  planner) makes the plan open with the journey in and close with the journey home, both costed like any
+  other leg. Without it the itinerary dropped people in Kaza and stopped. The first city is chosen as the
+  one nearest the origin, so the trip runs outward and back rather than crossing the region to begin.
+- **A long journey spans days, not hours.** `TravelLeg.days` is `ceil(hours / a day's travelling)`, and a
+  leg that takes three days emits three. Treating every journey as at most one day let a 25-hour haul sit
+  inside a single day.
 - **The plan says how many days the trip actually needs.** `daysNeededFor` re-runs the planner with growing
   day counts until every chosen place fits, and stores the answer as `plan.daysNeeded`. "This trip needs 3
   days to see everything you picked" is advice a traveller can act on; "some places did not fit" leaves them
@@ -429,9 +436,35 @@ Kunzum Pass, which is closed most of the year. A plan that cannot physically be 
 shorter one, so the estimate is deliberately pessimistic: overestimating costs an easy afternoon,
 underestimating strands someone at a closed pass.
 
-## Planned: ask how the traveller is getting there
+## Travel mode
 
-Not built. `travelEstimate` currently *infers* the mode from distance and terrain — under 400km flat is
+The planner asks **how** the traveller is crossing the distance — flight / train / bus / own car /
+motorbike — because the same two cities are a different journey by each, and the itinerary must differ
+accordingly. Delhi→Leh is a morning by air and three days by motorbike; on a bike the road *is* the trip.
+
+`travelEstimate(from, to, mode)` takes it, and `ROAD_KMH` holds each mode's plain and hill speed plus how
+long a day's travelling lasts in it — a rider stops sooner than a driver, so `bike` covers 8 hours a day
+against `car`'s 11. Stating the mode changes day packing, `daysNeeded` and therefore the length of the trip.
+
+Three terrain rules, each the fix for a specific wrong answer:
+
+- **Mountainous means *both* ends in the hills.** Testing either end made Mumbai→Dharamshala a 2,500km
+  Himalayan drive — 91 hours across nine days — when it is a flight and a morning in a taxi.
+- **A leg with one end high in the mountains runs slowly whichever way it is travelled.** Only slowing the
+  climb made Delhi→Kaza 15.4h out and 9.7h home over the same road.
+- **Mode is inferred only when unstated**, from distance: over 400km assumed flown. That inference is what
+  the question exists to replace — it assumes every city has an airport, and Kaza has none.
+
+### Still open
+
+`travelEstimate` is geometry plus heuristics, not routing. It does not know that there is no railway to Leh,
+that Kunzum Pass is shut from October to May, or where airports actually are. A stated mode that the leg
+cannot support should say so rather than quietly costing it as something else. The mode is currently
+trip-wide; most trips fly in and drive around, so it wants to be per leg with the trip's answer as default.
+
+## Planned: refining the mode per leg
+
+`travelEstimate` still *infers* the mode when none is given — under 400km flat is
 assumed to be a road journey, over that a flight, anything mountainous a slow drive. That guess is the
 weakest part of the travel model, and it is wrong in both directions: someone flying Delhi→Leh is charged
 a two-day drive, and someone riding a motorbike to Spiti is charged an airport they never see.

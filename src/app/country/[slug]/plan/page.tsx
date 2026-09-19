@@ -8,13 +8,27 @@ import {
   listCitiesForCountry,
   listPlacesForCity,
   activitiesByPlaceIds,
+  listOriginChoices,
 } from "@/modules/destination/queries";
-import { planTrip, daysNeededFor, type Interest } from "@/modules/trip/planner";
+import {
+  planTrip,
+  daysNeededFor,
+  type Interest,
+  type TravelMode,
+} from "@/modules/trip/planner";
 import { saveTrip } from "@/modules/trip/queries";
 import { auth } from "@/auth";
 import { accentFor } from "@/lib/accent";
 
 export const dynamic = "force-dynamic";
+
+const MODES: { value: TravelMode; label: string }[] = [
+  { value: "flight", label: "Flying" },
+  { value: "train", label: "Train" },
+  { value: "bus", label: "Bus" },
+  { value: "car", label: "Own car" },
+  { value: "bike", label: "Motorbike" },
+];
 
 const INTERESTS: { value: Interest; label: string }[] = [
   { value: "nature", label: "Nature" },
@@ -47,6 +61,7 @@ export default async function PlanPage({
       : all;
 
   const activities = await activitiesByPlaceIds(choices.map((c) => c.id));
+  const originChoices = await listOriginChoices(country.id);
 
   const scopeName = cityFilter
     ? choices[0]?.cityName
@@ -82,6 +97,24 @@ export default async function PlanPage({
     const budget = Number.isFinite(budgetRaw) && budgetRaw > 0 ? Math.round(budgetRaw) : null;
 
     const chosenPlaces = formData.getAll("place").map(String);
+
+    // Where they start, so the plan can bring them home. Matched against the
+    // seeded cities: an origin we cannot place has no coordinates, and guessing
+    // at one would cost the journey wrongly.
+    const originName = (formData.get("origin") as string)?.trim() ?? "";
+    const originCity = (await listOriginChoices(target.id)).find(
+      (c) => c.name.toLowerCase() === originName.toLowerCase(),
+    );
+    const origin = originCity
+      ? { name: originCity.name, lat: originCity.lat, lng: originCity.lng }
+      : null;
+
+    const modeRaw = formData.get("mode") as string;
+    const mode = (["flight", "train", "bus", "car", "bike"] as const).includes(
+      modeRaw as TravelMode,
+    )
+      ? (modeRaw as TravelMode)
+      : null;
 
     const cities = await listCitiesForCountry(target.id);
     let placesByCity = await Promise.all(
@@ -123,7 +156,7 @@ export default async function PlanPage({
       }));
     }
 
-    const input = { days, interests, placesByCity };
+    const input = { days, interests, placesByCity, origin, mode };
     const plan = planTrip(input);
     // Worked out once, at save time: how many days this actually needs, so the
     // itinerary can advise rather than just report a shortfall.
@@ -282,6 +315,25 @@ export default async function PlanPage({
               </div>
 
               <div>
+                <label htmlFor="origin" className="block text-xs text-neutral-600">
+                  Where are you starting from?
+                </label>
+                <input
+                  id="origin"
+                  name="origin"
+                  list="origin-cities"
+                  placeholder="Delhi"
+                  autoComplete="off"
+                  className="mt-1.5 w-44 rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
+                />
+                <datalist id="origin-cities">
+                  {originChoices.map((c) => (
+                    <option key={c.slug} value={c.name} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
                 <label htmlFor="startDate" className="block text-xs text-neutral-600">
                   When are you going?
                 </label>
@@ -307,6 +359,24 @@ export default async function PlanPage({
                 />
               </div>
             </div>
+
+            <fieldset className="mt-6">
+              <legend className="text-xs text-neutral-600">How are you travelling?</legend>
+              <p className="mt-1 text-[11px] text-neutral-500">
+                It changes the plan — Delhi to Leh is a morning by air and three days by bike.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {MODES.map((m) => (
+                  <label
+                    key={m.value}
+                    className="cursor-pointer rounded-full border border-ink/12 bg-paper px-4 py-1.5 text-sm text-neutral-700 transition hover:border-clay has-[:checked]:border-clay has-[:checked]:bg-accent-100 has-[:checked]:text-forest"
+                  >
+                    <input type="radio" name="mode" value={m.value} className="sr-only" />
+                    {m.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
             <fieldset className="mt-6">
               <legend className="text-xs text-neutral-600">What do you enjoy?</legend>

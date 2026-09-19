@@ -12,6 +12,8 @@ export type TravelLeg = {
   hours: number;
   /** True when the leg eats the whole day, leaving no time to sightsee. */
   fullDay: boolean;
+  /** Whole days the journey occupies; more than one for an overnight haul. */
+  days: number;
 };
 
 export type PlannedDay = {
@@ -20,7 +22,21 @@ export type PlannedDay = {
   places: PlannedPlace[];
   /** Set on the first day in a new city, when there was somewhere to come from. */
   travel?: TravelLeg;
+  /** A day that exists only to get the traveller home. */
+  isReturn?: boolean;
+  /** A short journey home tacked onto the last day rather than taking one. */
+  returnLeg?: TravelLeg;
 };
+
+/** Where the traveller starts and ends, when they tell us. */
+export type Origin = { name: string; lat: number; lng: number };
+
+/**
+ * How the traveller crosses the distance. The same two cities are a different
+ * journey by each: Delhi to Ladakh is 1.5 hours by air and several days by
+ * motorbike — and on a bike the road *is* the trip, not a way to arrive.
+ */
+export type TravelMode = "flight" | "train" | "bus" | "car" | "bike";
 
 export type TripPlan = {
   days: PlannedDay[];
@@ -33,6 +49,10 @@ export type TripPlan = {
    * problem; absent on trips planned before this existed.
    */
   daysNeeded?: number | null;
+  /** Where the journey began and ended, when stated. */
+  origin?: Origin | null;
+  /** How they travelled, when stated. */
+  mode?: TravelMode | null;
 };
 
 /** A comfortable day of sightseeing before travel and meals are counted. */
@@ -64,27 +84,63 @@ function haversineKm(
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * Road speeds by mode, in km/h on the plains. Mountains slow every one of them,
+ * and a bike is not slower than a car on tarmac — it is slower over a day,
+ * because riding eight hours at altitude is not the same as sitting eight.
+ */
+const ROAD_KMH: Record<Exclude<TravelMode, "flight">, { plain: number; hill: number; perDay: number }> = {
+  train: { plain: 70, hill: 40, perDay: 14 },
+  bus: { plain: 55, hill: 28, perDay: 12 },
+  car: { plain: 65, hill: 30, perDay: 11 },
+  bike: { plain: 55, hill: 25, perDay: 8 },
+};
+
 export function travelEstimate(
   from: { lat: number; lng: number },
   to: { lat: number; lng: number },
+  mode?: TravelMode | null,
 ) {
   const straight = haversineKm(from, to);
-  // Roads wind; the Himalaya wind far more than the plains.
-  const mountainous = Math.max(from.lat, to.lat) > 30 && straight > 60;
-  const detour = mountainous ? 1.7 : 1.3;
+  // Both ends in the hills means a mountain road the whole way. Testing either
+  // end made Mumbai→Dharamshala a 2,500km Himalayan drive: 91 hours over nine
+  // days, when the journey is a flight and a morning in a taxi.
+  const inHills = (p: { lat: number }) => p.lat > 30;
+  const mountainous = inHills(from) && inHills(to) && straight > 60;
+
+  // A road leg with one end high in the mountains runs on mountain road for its
+  // last stretch whichever way it is travelled — Delhi→Leh is not an expressway
+  // run, and coming back down takes just as long as going up.
+  const high = (p: { lat: number }) => p.lat > 31.5;
+  const climbs =
+    !mountainous && straight > 200 && ((high(to) && !inHills(from)) || (high(from) && !inHills(to)));
+  const detour = mountainous ? 1.7 : climbs ? 1.5 : 1.3;
   const km = Math.round(straight * detour);
 
-  // Beyond about 400km nobody drives — the leg is flown, and what costs the
-  // traveller is the airport either end rather than the distance between.
-  if (!mountainous && straight > 400) {
+  // Flying, either because they said so or — with nothing said — because beyond
+  // about 400km few people drive. What costs the traveller is the airport either
+  // end rather than the distance between, plus the drive up to a hill town.
+  //
+  // KNOWN LIMIT of the *inferred* case: it assumes every city can be flown to,
+  // and Kaza cannot — there is no airport in Spiti. Stating the mode is what
+  // fixes that, which is why the planner asks.
+  const flying = mode === "flight" || (!mode && straight > 400);
+  if (flying) {
     const flightHours = 1.2 + straight / 700;
     // Transfers, check-in and the wait: roughly three hours around the flight.
-    const hours = Math.round((flightHours + 3) * 10) / 10;
-    return { km, hours, fullDay: hours > 6 };
+    const approach = (inHills(to) && !inHills(from)) || (inHills(from) && !inHills(to)) ? 4 : 0;
+    const hours = Math.round((flightHours + 3 + approach) * 10) / 10;
+    return { km, hours, fullDay: hours > 6, days: hours > 14 ? 2 : 1 };
   }
 
-  // Mountain roads crawl; the plains run on expressways.
-  const kmh = mountainous ? 28 : 65;
+  // On the road. Mountain roads crawl; the plains run on expressways. A leg that
+  // climbs into the hills averages the two.
+  const road = ROAD_KMH[(mode ?? "car") as Exclude<TravelMode, "flight">];
+  const kmh = mountainous
+    ? road.hill
+    : climbs
+      ? (road.plain + road.hill) / 2
+      : road.plain;
   const hours = Math.round((km / kmh) * 10) / 10;
 
   return {
@@ -92,6 +148,10 @@ export function travelEstimate(
     hours,
     // Anything over six hours door to door has taken the day.
     fullDay: hours > 6,
+    // Nobody rides 25 hours without stopping, and a rider stops sooner than a
+    // driver. Beyond a day's travelling the journey spans nights, and the plan
+    // has to spend them.
+    days: Math.max(1, Math.ceil(hours / road.perDay)),
   };
 }
 
@@ -138,6 +198,8 @@ export function planTrip({
   days,
   interests,
   placesByCity,
+  origin,
+  mode,
 }: {
   days: number;
   interests: Interest[];
@@ -149,6 +211,14 @@ export function planTrip({
     lat?: number;
     lng?: number;
   }[];
+  /**
+   * Where the journey begins and ends. A trip that drops the traveller in Kaza
+   * and stops is not a plan — getting home is real time and real days. Optional
+   * so trips planned before this keep working.
+   */
+  origin?: Origin | null;
+  /** How they are travelling. Without it, mode is inferred from distance. */
+  mode?: TravelMode | null;
 }): TripPlan {
   const cities = placesByCity
     .map((c) => {
@@ -172,15 +242,36 @@ export function planTrip({
   const allocation = new Map<string, number>();
   const picked = cities.slice(0, days);
 
-  // Keep the best-matching city first — it is why the traveller is going — then
-  // walk to the nearest unvisited city each time. Ordering by interest alone
+  // Walk to the nearest unvisited city each time. Ordering by interest alone
   // sent people back and forth across a state between consecutive days.
   const coordOf = (c: (typeof picked)[number]) =>
     c.lat === undefined || c.lng === undefined ? null : { lat: c.lat, lng: c.lng };
 
   const visitable: typeof picked = [];
   const remaining = [...picked];
-  visitable.push(remaining.shift() as (typeof picked)[number]);
+
+  // Start from whichever city is nearest the origin, so the trip runs outward
+  // and back rather than crossing the region to reach its first stop. Without
+  // an origin, lead with the best-matching city — it is why they are going.
+  if (origin) {
+    let nearest = 0;
+    let nearestKm = Infinity;
+    remaining.forEach((c, i) => {
+      const to = coordOf(c);
+      const km = to ? travelEstimate(origin, to, mode).km : Infinity;
+      if (km < nearestKm) {
+        nearestKm = km;
+        nearest = i;
+      }
+    });
+    visitable.push(remaining.splice(nearest, 1)[0]);
+    // Nearest-neighbour from here would end at the furthest city and face a
+    // long haul home. Ending near where the next-nearest lies keeps the trip a
+    // loop rather than an out-and-back with a punishing final leg.
+  } else {
+    visitable.push(remaining.shift() as (typeof picked)[number]);
+  }
+
   while (remaining.length > 0) {
     const from = coordOf(visitable[visitable.length - 1]);
     if (!from) {
@@ -192,7 +283,7 @@ export function planTrip({
     let bestKm = Infinity;
     remaining.forEach((candidate, i) => {
       const to = coordOf(candidate);
-      const km = to ? travelEstimate(from, to).km : Infinity;
+      const km = to ? travelEstimate(from, to, mode).km : Infinity;
       if (km < bestKm) {
         bestKm = km;
         bestIndex = i;
@@ -212,11 +303,29 @@ export function planTrip({
     for (let i = 1; i < list.length; i++) {
       const from = coordOf(list[i - 1]);
       const to = coordOf(list[i]);
-      if (from && to && travelEstimate(from, to).fullDay) n++;
+      if (!from || !to) continue;
+      const leg = travelEstimate(from, to, mode);
+      if (leg.fullDay) n += leg.days;
     }
     return n;
   };
-  const travelDays = countTravelDays(visitable);
+  // The journey in and the journey home are days too.
+  const originLegDays = (list: typeof visitable) => {
+    if (!origin || list.length === 0) return 0;
+    const first = coordOf(list[0]);
+    const last = coordOf(list[list.length - 1]);
+    let n = 0;
+    if (first) {
+      const inbound = travelEstimate(origin, first, mode);
+      if (inbound.fullDay) n += inbound.days;
+    }
+    if (last) {
+      const home = travelEstimate(last, origin, mode);
+      if (home.fullDay) n += home.days;
+    }
+    return n;
+  };
+  const travelDays = countTravelDays(visitable) + originLegDays(visitable);
 
   // Travel days come out of the requested budget: a traveller who asks for two
   // days gets two, one of which may be spent entirely on the road.
@@ -225,7 +334,7 @@ export function planTrip({
     // Drop the least relevant city rather than overrun the days asked for.
     const dropped = visitable.pop() as (typeof visitable)[number];
     allocation.delete(dropped.citySlug);
-    spare = days - visitable.length - countTravelDays(visitable);
+    spare = days - visitable.length - countTravelDays(visitable) - originLegDays(visitable);
   }
   for (let i = 0; spare > 0; i = (i + 1) % visitable.length) {
     const city = visitable[i];
@@ -246,24 +355,29 @@ export function planTrip({
     const cityDays = allocation.get(city.citySlug) ?? 1;
     const queue = [...city.ranked];
 
-    // What it costs to get here from the previous stop.
+    // What it costs to get here: from the previous stop, or from the origin on
+    // the first one, so the plan opens with the journey in.
     const previous = cityIndex > 0 ? visitable[cityIndex - 1] : null;
-    const from = previous ? coordOf(previous) : null;
+    const from = previous ? coordOf(previous) : (origin ?? null);
+    const fromName = previous ? previous.cityName : origin?.name;
     const to = coordOf(city);
     const leg =
-      previous && from && to
-        ? { ...travelEstimate(from, to), fromCityName: previous.cityName, toCityName: city.cityName }
+      from && to && fromName
+        ? { ...travelEstimate(from, to, mode), fromCityName: fromName, toCityName: city.cityName }
         : null;
 
     // A journey over six hours is the whole day, taken before any sightseeing
     // here begins — its own day, not one of this city's.
     if (leg?.fullDay) {
-      plan.push({
-        day: dayNumber++,
-        cityName: city.cityName,
-        places: [],
-        travel: leg,
-      });
+      // A haul that spans nights gets a day per night on the road.
+      for (let t = 0; t < leg.days; t++) {
+        plan.push({
+          day: dayNumber++,
+          cityName: city.cityName,
+          places: [],
+          travel: leg,
+        });
+      }
     }
 
     for (let d = 0; d < cityDays && queue.length > 0; d++) {
@@ -292,5 +406,37 @@ export function planTrip({
     }
   }
 
-  return { days: plan, unfilledDays: Math.max(0, days - plan.length) };
+  // Getting home. Costed like any other leg, and a day of its own when it is a
+  // full day's travel — a plan that leaves the traveller in Kaza is not a plan.
+  const lastCity = visitable[visitable.length - 1];
+  const lastCoord = lastCity ? coordOf(lastCity) : null;
+  if (origin && lastCoord && plan.length > 0) {
+    const home = {
+      ...travelEstimate(lastCoord, origin, mode),
+      fromCityName: lastCity.cityName,
+      toCityName: origin.name,
+    };
+    if (home.fullDay) {
+      for (let t = 0; t < home.days; t++) {
+        plan.push({
+          day: dayNumber++,
+          cityName: origin.name,
+          places: [],
+          travel: home,
+          isReturn: true,
+        });
+      }
+    } else {
+      // A short hop home rides the last day rather than claiming one.
+      const finalDay = plan[plan.length - 1];
+      finalDay.returnLeg = home;
+    }
+  }
+
+  return {
+    days: plan,
+    unfilledDays: Math.max(0, days - plan.length),
+    origin: origin ?? null,
+    mode: mode ?? null,
+  };
 }

@@ -113,6 +113,21 @@ export async function getCityBySlug(countryId: string, slug: string) {
   return rows[0] ?? null;
 }
 
+/**
+ * Every seeded city in the country, for the "where are you starting from?"
+ * field. The origin needs coordinates to cost the journey, so a free-typed name
+ * we cannot place is ignored rather than guessed at.
+ */
+export async function listOriginChoices(countryId: string) {
+  const rows = await db.execute<{ name: string; slug: string; lat: number; lng: number }>(sql`
+    SELECT name, slug, ST_Y(location) AS lat, ST_X(location) AS lng
+    FROM cities
+    WHERE country_id = ${countryId}
+    ORDER BY name
+  `);
+  return [...rows];
+}
+
 export async function listPlacesForCity(cityId: string): Promise<Place[]> {
   const rows = await db.execute<Place>(sql`
     SELECT

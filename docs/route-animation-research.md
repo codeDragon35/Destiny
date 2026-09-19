@@ -63,8 +63,9 @@ presentation from what a thing *is*.
 
 ## Open question — decided, not yet built
 
-**Transport mode is not in the schema.** `planTrip` does not suggest inter-city transport at all, so
-there is currently nothing that says a given leg is a train rather than a flight. Of the three places the
+**Transport mode exists in the planner, not in the database.** `TravelMode` and `TravelLeg` live in
+`src/modules/trip/planner.ts`, and a plan is denormalised into `trips.plan` as JSON — so a leg's mode is
+whatever the planner decided at plan time, not a column anything else can query. Of the three places the
 mode could come from —
 
 - seeded per city-pair,

@@ -37,6 +37,14 @@ const KIND_COLOR: Record<string, string> = {
   hidden_gem: "text-clay",
 };
 
+const MODE_LABEL: Record<string, string> = {
+  flight: "Flying",
+  train: "By train",
+  bus: "By bus",
+  car: "Driving",
+  bike: "By motorbike",
+};
+
 function hours(minutes: number) {
   const h = minutes / 60;
   return Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`;
@@ -125,7 +133,17 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
       <div className="mx-auto max-w-3xl px-6 py-12 sm:px-10">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-600">
-          <span>{cities.join(" → ")}</span>
+          <span>
+            {trip.plan.origin
+              ? [trip.plan.origin.name, ...cities, trip.plan.origin.name].join(" → ")
+              : cities.join(" → ")}
+          </span>
+          {trip.plan.mode && (
+            <>
+              <span className="text-neutral-600/40">·</span>
+              <span className="text-neutral-700">{MODE_LABEL[trip.plan.mode]}</span>
+            </>
+          )}
           <span className="text-neutral-600/40">·</span>
           <span>
             {totalPlaces} {totalPlaces === 1 ? "place" : "places"}
@@ -228,18 +246,32 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                           : "border-ink/[0.08] bg-surface/40 text-neutral-700"
                       }`}
                     >
-                      <span aria-hidden>→</span>
+                      <span aria-hidden>{day.isReturn ? "⌂" : "→"}</span>
                       <span>
-                        Travel from {day.travel.fromCityName} to {day.travel.toCityName}
+                        {day.isReturn
+                          ? `Home to ${day.travel.toCityName}`
+                          : `Travel from ${day.travel.fromCityName} to ${day.travel.toCityName}`}
                       </span>
                       <span className="text-xs text-neutral-600">
                         ≈{day.travel.km} km · {day.travel.hours}h
                       </span>
                       {day.travel.fullDay && (
                         <span className="w-full text-xs text-clay/90">
-                          A full day on the road — nothing else is planned.
+                          {day.travel.days > 1
+                            ? `${day.travel.days} days on the road — it does not fit in one.`
+                            : "A full day on the road — nothing else is planned."}
                         </span>
                       )}
+                    </div>
+                  )}
+
+                  {day.returnLeg && (
+                    <div className="flex flex-wrap items-baseline gap-x-3 border-b border-ink/[0.08] bg-surface/40 px-6 py-3 text-sm text-neutral-700">
+                      <span aria-hidden>⌂</span>
+                      <span>Home to {day.returnLeg.toCityName} afterwards</span>
+                      <span className="text-xs text-neutral-600">
+                        ≈{day.returnLeg.km} km · {day.returnLeg.hours}h
+                      </span>
                     </div>
                   )}
 
