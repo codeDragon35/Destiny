@@ -416,6 +416,50 @@ Kunzum Pass, which is closed most of the year. A plan that cannot physically be 
 shorter one, so the estimate is deliberately pessimistic: overestimating costs an easy afternoon,
 underestimating strands someone at a closed pass.
 
+## Planned: ask how the traveller is getting there
+
+Not built. `travelEstimate` currently *infers* the mode from distance and terrain — under 400km flat is
+assumed to be a road journey, over that a flight, anything mountainous a slow drive. That guess is the
+weakest part of the travel model, and it is wrong in both directions: someone flying Delhi→Leh is charged
+a two-day drive, and someone riding a motorbike to Spiti is charged an airport they never see.
+
+**Ask at plan time instead**: flight, train, bus, own car, motorbike. This answers the open question left
+in `docs/route-animation-research.md` ("seeded per city-pair, a heuristic on distance, or a user choice at
+plan time") — it is the user choice, and it is the only one of the three that can be right, because the
+same two cities are a different journey depending on how you cross the distance.
+
+**The mode must change the itinerary, not just annotate it.** This is the whole point: the same two cities
+are a different trip depending on how you cross the distance, so the plan has to come out different. Delhi
+to Leh is a 1.5-hour flight or a two-day drive over two 5,000m passes — one leaves a full day to sightsee
+on arrival, the other consumes the day and the next. Because `planTrip` already charges travel against the
+day's 8-hour budget and marks a leg over six hours as a `fullDay`, feeding it a real mode changes how many
+places fit, how many days the trip needs, and whether it reports `unfilledDays` at all. A trip that says
+"4 days" for a flyer and "6 days" for a driver is the correct outcome, not a bug.
+
+What it changes once built:
+
+- **`travelEstimate` takes the mode** rather than guessing it, and each mode carries its own speed and
+  fixed overhead — an airport costs ~3 hours whatever the distance, a train station far less, a car none.
+  The signature already takes two coordinates; the mode is a third argument, and the current heuristic
+  becomes the fallback when nothing is stated.
+- **Day packing shifts accordingly.** A mode that turns a 4-hour leg into a 10-hour one pushes places out
+  of that day and into the next, which is exactly the behaviour that stopped the planner promising McLeod
+  Ganj and Spiti Valley on consecutive days. The machinery is already there; it is being fed a guess.
+- **Nearest-neighbour ordering should follow the mode too.** Cities are currently ordered by road-ish
+  distance, but a flyer's cheapest next hop is the one with an airport, not the one closest on the map.
+- **The mode belongs on the trip, and per leg.** Most trips fly in and drive around, so a single trip-wide
+  answer is wrong — the schema needs a mode per city-pair, defaulting to the trip's stated preference.
+- **It unblocks the vehicle on the route line** (`docs/route-animation-research.md`): the research
+  recommends a vehicle riding the route via CSS Motion Path, with the mode driving both the icon and the
+  line style — rail as a dashed track, flight as a lifted arc. Today there is nothing that says which.
+- **Some modes make a route impossible, not merely slow.** There is no train to Kaza and no airport in
+  Spiti; a motorbike over Kunzum Pass is seasonal in a way a flight is not. A mode the leg cannot support
+  should say so rather than quietly costing it as a drive.
+
+Open question: whether to ask once ("how are you travelling?") or per leg. Per leg is more accurate and
+more tedious; the likely answer is one trip-wide default with per-leg override, asked only where the
+choice actually changes the plan.
+
 **A place far from its city should be its own city.** Distant places seeded under a convenient nearby city
 make the itinerary lie, because the planner only costs travel *between cities*. Check with:
 
