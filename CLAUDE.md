@@ -446,6 +446,12 @@ accordingly. Delhi→Leh is a morning by air and three days by motorbike; on a b
 long a day's travelling lasts in it — a rider stops sooner than a driver, so `bike` covers 8 hours a day
 against `car`'s 11. Stating the mode changes day packing, `daysNeeded` and therefore the length of the trip.
 
+**The planner shows the cost of each mode before you commit.** `ModePicker` re-costs the ticked places
+through `estimateModes` (a server action calling the same planner) whenever the selection, origin or
+interests change, and prints the days each way would need beside its label — "Flying 4 days · Bus 7 days ·
+Motorbike 9 days". Answering "how long by bus?" is only useful before the trip is built, and the estimates
+come from the planner itself so they cannot drift from the itinerary it produces.
+
 Three terrain rules, each the fix for a specific wrong answer:
 
 - **Mountainous means *both* ends in the hills.** Testing either end made Mumbai→Dharamshala a 2,500km

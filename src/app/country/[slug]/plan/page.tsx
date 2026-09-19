@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import Sidebar from "@/components/Sidebar";
+import ModePicker from "@/components/ModePicker";
 import {
   getCountryBySlug,
   listPlaceChoices,
@@ -21,14 +22,6 @@ import { auth } from "@/auth";
 import { accentFor } from "@/lib/accent";
 
 export const dynamic = "force-dynamic";
-
-const MODES: { value: TravelMode; label: string }[] = [
-  { value: "flight", label: "Flying" },
-  { value: "train", label: "Train" },
-  { value: "bus", label: "Bus" },
-  { value: "car", label: "Own car" },
-  { value: "bike", label: "Motorbike" },
-];
 
 const INTERESTS: { value: Interest; label: string }[] = [
   { value: "nature", label: "Nature" },
@@ -360,23 +353,7 @@ export default async function PlanPage({
               </div>
             </div>
 
-            <fieldset className="mt-6">
-              <legend className="text-xs text-neutral-600">How are you travelling?</legend>
-              <p className="mt-1 text-[11px] text-neutral-500">
-                It changes the plan — Delhi to Leh is a morning by air and three days by bike.
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {MODES.map((m) => (
-                  <label
-                    key={m.value}
-                    className="cursor-pointer rounded-full border border-ink/12 bg-paper px-4 py-1.5 text-sm text-neutral-700 transition hover:border-clay has-[:checked]:border-clay has-[:checked]:bg-accent-100 has-[:checked]:text-forest"
-                  >
-                    <input type="radio" name="mode" value={m.value} className="sr-only" />
-                    {m.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <ModePicker countrySlug={country.slug} />
 
             <fieldset className="mt-6">
               <legend className="text-xs text-neutral-600">What do you enjoy?</legend>
