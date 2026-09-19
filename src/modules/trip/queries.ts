@@ -174,6 +174,28 @@ export async function regionsForPlaces(placeIds: string[]) {
 }
 
 /**
+ * Region for a set of city names. A day spent entirely travelling has no places,
+ * so a place-keyed lookup cannot name its region — the passport fell back to
+ * "India · region" for a city it knew perfectly well.
+ */
+export async function regionsForCities(countryId: string, cityNames: string[]) {
+  type Row = { cityName: string; regionName: string | null; regionKind: string | null };
+  if (cityNames.length === 0) return new Map<string, Omit<Row, "cityName">>();
+
+  const rows = await db.execute<Row>(sql`
+    SELECT c.name AS "cityName", r.name AS "regionName", r.kind AS "regionKind"
+    FROM cities c
+    LEFT JOIN regions r ON r.id = c.region_id
+    WHERE c.country_id = ${countryId}
+      AND c.name IN (${sql.join(cityNames.map((n) => sql`${n}`), sql`, `)})
+  `);
+
+  return new Map(
+    rows.map((r) => [r.cityName, { regionName: r.regionName, regionKind: r.regionKind }]),
+  );
+}
+
+/**
  * Where each place sits: its region, the tier that region is ("state", "union
  * territory"), and its city. The passport needs all three to label a page —
  * `regionsForPlaces` returns only the name, which cannot say "Union territory".

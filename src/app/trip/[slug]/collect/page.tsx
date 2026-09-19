@@ -66,6 +66,12 @@ export default async function CollectPage({
     cities.set(day.cityName, list);
   }
 
+  // A day spent entirely travelling has no places, leaving its city an empty
+  // heading with nothing to tick.
+  for (const [name, list] of [...cities.entries()]) {
+    if (list.length === 0) cities.delete(name);
+  }
+
   async function save(formData: FormData) {
     "use server";
     const target = await tripAccess(slug);

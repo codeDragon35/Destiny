@@ -6,7 +6,7 @@ import { getTripBySlug } from "@/modules/trip/queries";
 import { collectiblesByPlaceIds, type Collectible } from "@/modules/souvenir/queries";
 import { getProgress } from "@/modules/passport/queries";
 import { listMemories } from "@/modules/passport/memories";
-import { regionsForPlaces, placeLocations } from "@/modules/trip/queries";
+import { regionsForPlaces, placeLocations, regionsForCities } from "@/modules/trip/queries";
 import PassportActions from "@/components/PassportActions";
 import PassportBook, { type Leaf } from "@/components/PassportBook";
 import { pageStyleFor } from "@/lib/page-style";
@@ -65,6 +65,12 @@ export default async function PassportPage({
     chapters.set(day.cityName, chapter);
   }
 
+  // A day spent entirely on the road leaves its city with no places. Keep the
+  // journey in the route map, but do not give it a blank page of its own.
+  for (const [name, chapter] of [...chapters.entries()]) {
+    if (chapter.places.length === 0) chapters.delete(name);
+  }
+
   // Photos for every place in the book, plus city coordinates for the route map.
   const country = await getCountryBySlug(trip.countrySlug);
   const cityRows = country ? await listCitiesForCountry(country.id) : [];
@@ -94,8 +100,16 @@ export default async function PassportPage({
   const regionByPlace = await regionsForPlaces(placeIds);
   // The tier word ("state", "union territory") so a page says the right thing.
   const locations = await placeLocations(placeIds);
+  // Keyed by city as well, so a region resolves even for a city whose places
+  // were not planned — a place-only lookup printed "India · region" for Kaza.
+  const regionByCity = country
+    ? await regionsForCities(country.id, [...chapters.keys()])
+    : new Map();
   const kindOfRegion = (region: string) => {
     for (const loc of locations.values()) {
+      if (loc.regionName === region && loc.regionKind) return loc.regionKind;
+    }
+    for (const loc of regionByCity.values()) {
       if (loc.regionName === region && loc.regionKind) return loc.regionKind;
     }
     return "region";
@@ -111,7 +125,10 @@ export default async function PassportPage({
   const sections = new Map<string, CityChapter[]>();
   for (const chapter of chapters.values()) {
     const placeId = chapter.places[0]?.id;
-    const region = (placeId && regionByPlace.get(placeId)) || trip.countryName;
+    const region =
+      (placeId && regionByPlace.get(placeId)) ||
+      regionByCity.get(chapter.cityName)?.regionName ||
+      trip.countryName;
     const list = sections.get(region) ?? [];
     list.push(chapter);
     sections.set(region, list);
@@ -238,6 +255,7 @@ export default async function PassportPage({
     );
     const tier = kindOfRegion(regionName);
     const cityNames = group.map((c) => c.cityName);
+    const placeTotal = group.reduce((n, c) => n + c.places.length, 0);
     leaves.push({
       id: regionName,
       // The folio at the foot names the place, not the paper stock.
@@ -255,9 +273,11 @@ export default async function PassportPage({
                 {cityNames.join(" · ")}
               </p>
             </div>
-            <p className="text-right text-[11px] uppercase tracking-[0.18em] text-neutral-500">
-              {group.length} {group.length === 1 ? "city" : "cities"}
-              <span className="mt-0.5 block text-neutral-500/70">{style.label}</span>
+            <p className="shrink-0 whitespace-nowrap text-right text-[11px] uppercase tracking-[0.18em] text-neutral-500">
+              {placeTotal} {placeTotal === 1 ? "place" : "places"}
+              <span className="mt-0.5 block normal-case tracking-normal text-neutral-500/70">
+                {style.label}
+              </span>
             </p>
           </div>
           <span className={`mt-2 block h-px w-full ${style.rule}`} />

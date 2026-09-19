@@ -208,6 +208,11 @@ Trips planned while signed out still work and have a null `user_id` — anyone w
 place in a chapter — a nature-heavy state gets "Green pages" on pale leaf, a culture-heavy one "Stone pages"
 on warm accent. One book design, different character per destination; do not fork it into separate designs.
 
+**A full-day travel leg leaves a city with no places**, which is correct in the plan but must not become a
+blank page: the passport and collect page both drop a chapter whose place list is empty. It also breaks any
+place-keyed lookup — `regionsForCities` exists because `regionsForPlaces` printed "India · region" for a
+city whose region the database knew perfectly well.
+
 **A trip scoped to one or two regions titles itself after them** — "My Meghalaya Journey", not "My India
 Journey". Chapters group by region, so a two-state trip reads as two sections.
 
