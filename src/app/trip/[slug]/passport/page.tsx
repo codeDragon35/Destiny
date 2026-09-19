@@ -264,135 +264,129 @@ export default async function PassportPage({
     });
   }
 
-  // One leaf per state, keeping the per-region page character.
+  // One leaf per city. The passport is scoped to a state already, so grouping
+  // every city onto a single state page wastes the book — each place deserves
+  // its own page, as a real passport gives each border its own stamp.
   for (const [regionName, group] of sections.entries()) {
-    const style = pageStyleFor(
-      group.flatMap((c) => c.places.map((p) => p.kind)),
-      regionName,
-    );
     const tier = kindOfRegion(regionName);
-    const cityNames = group.map((c) => c.cityName);
-    const placeTotal = group.reduce((n, c) => n + c.places.length, 0);
-    leaves.push({
-      id: regionName,
-      // The folio at the foot names the place, not the paper stock.
-      label: `${regionName} · ${cityNames.join(", ")}`,
-      content: (
-        <div className={`-mx-2 rounded-md px-2 py-3 ${style.surface}`}>
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div>
-              {/* A page read on its own still says which country and tier it is. */}
-              <p className="text-[10px] uppercase tracking-[0.3em] text-neutral-500">
-                {trip.countryName} · {tier}
-              </p>
-              <h2 className={`mt-1 font-display text-3xl ${style.heading}`}>{regionName}</h2>
-              <p className="mt-1.5 text-sm text-neutral-600">
-                {cityNames.join(" · ")}
+
+    for (const chapter of group) {
+      const style = pageStyleFor(
+        chapter.places.map((p) => p.kind),
+        regionName,
+      );
+      const visitedHere = chapter.places.filter((p) => progress.places.has(p.id)).length;
+
+      leaves.push({
+        id: `${regionName}-${chapter.cityName}`,
+        // The folio at the foot names the place, not the paper stock.
+        label: `${regionName} · ${chapter.cityName}`,
+        content: (
+          <div className={`-mx-2 rounded-md px-2 py-3 ${style.surface}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                {/* A page read on its own says its country, tier and state. */}
+                <p className="text-[10px] uppercase tracking-[0.3em] text-neutral-500">
+                  {regionName} · {tier}
+                </p>
+                <h2 className={`mt-1 font-display text-3xl ${style.heading}`}>
+                  {chapter.cityName}
+                </h2>
+              </div>
+              <p className="shrink-0 whitespace-nowrap text-right text-[11px] uppercase tracking-[0.18em] text-neutral-500">
+                {visitedHere}/{chapter.places.length}{" "}
+                {chapter.places.length === 1 ? "place" : "places"}
+                <span className="mt-0.5 block normal-case tracking-normal text-neutral-500/70">
+                  {style.label}
+                </span>
               </p>
             </div>
-            <p className="shrink-0 whitespace-nowrap text-right text-[11px] uppercase tracking-[0.18em] text-neutral-500">
-              {placeTotal} {placeTotal === 1 ? "place" : "places"}
-              <span className="mt-0.5 block normal-case tracking-normal text-neutral-500/70">
-                {style.label}
-              </span>
-            </p>
-          </div>
-          <span className={`mt-2 block h-px w-full ${style.rule}`} />
+            <span className={`mt-2 block h-px w-full ${style.rule}`} />
 
-          <div className="mt-6 space-y-8">
-            {group.map((chapter, ci) => (
-              <Reveal key={chapter.cityName} delay={ci * 80}>
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.28em] text-neutral-500">
-                    City · {regionName}
-                  </p>
-                  <h3 className="mt-1 font-display text-xl text-forest">
-                    {chapter.cityName}
-                  </h3>
-
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    {chapter.places.map((place) => {
-                      const done = progress.places.has(place.id);
-                      const photo = photos.get(place.id);
-                      return (
-                        <div
-                          key={place.id}
-                          className={`relative overflow-hidden rounded-md border bg-cream shadow-sm ${
-                            done ? "border-clay/40" : "border-ink/[0.08]"
-                          }`}
-                        >
-                          <div className="relative h-32 bg-surface">
-                            {photo ? (
-                              <img
-                                src={photo.url}
-                                alt=""
-                                className={`h-full w-full object-cover ${
-                                  done ? "washed" : "opacity-40 grayscale"
-                                }`}
-                              />
-                            ) : (
-                              <div className="h-full w-full bg-surface" />
-                            )}
-                            {done && (
-                              <span className="stamp-in absolute right-3 top-3 -rotate-12 rounded-md border-2 border-clay bg-cream/90 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-clay shadow-sm">
-                                Visited
-                              </span>
-                            )}
-                          </div>
-                          <p
-                            className={`px-4 py-2.5 text-sm ${
-                              done ? "text-forest" : "text-neutral-500"
+            <div className="mt-6 space-y-4">
+              {chapter.places.map((place, pi) => {
+                const done = progress.places.has(place.id);
+                const photo = photos.get(place.id);
+                return (
+                  <Reveal key={place.id} delay={pi * 80}>
+                    <div
+                      className={`relative overflow-hidden rounded-md border bg-cream shadow-sm ${
+                        done ? "border-clay/40" : "border-ink/[0.08]"
+                      }`}
+                    >
+                      <div className="relative h-44 bg-surface">
+                        {photo ? (
+                          <img
+                            src={photo.url}
+                            alt=""
+                            className={`h-full w-full object-cover ${
+                              done ? "washed" : "opacity-40 grayscale"
                             }`}
-                          >
-                            {place.name}
+                          />
+                        ) : (
+                          <div className="h-full w-full bg-surface" />
+                        )}
+                        {done && (
+                          <span className="stamp-in absolute right-3 top-3 -rotate-12 rounded-md border-2 border-clay bg-cream/90 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-clay shadow-sm">
+                            Visited
+                          </span>
+                        )}
+                      </div>
+                      <div className="px-4 py-3">
+                        <p className={`text-sm ${done ? "text-forest" : "text-neutral-500"}`}>
+                          {place.name}
+                        </p>
+                        {place.summary && (
+                          <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+                            {place.summary}
                           </p>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        )}
+                      </div>
+                    </div>
+                  </Reveal>
+                );
+              })}
+            </div>
 
-                  {chapter.collectibles.length > 0 && (
-                    <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                      {chapter.collectibles.map((item) => {
-                        const done = progress.collectibles.has(item.id);
-                        return (
-                          <li
-                            key={item.id}
-                            className={`relative flex items-start gap-3 overflow-hidden rounded-md border px-4 py-3 ${
-                              done
-                                ? "border-clay/50 bg-accent-100"
-                                : "border-dashed border-ink/15 opacity-55"
-                            }`}
-                          >
-                            {done && <Sparkles />}
-                            <span
-                              className={`relative text-lg leading-none ${
-                                done ? "text-clay" : "text-neutral-400"
-                              }`}
-                              aria-hidden
-                            >
-                              {kindOf(item.kind).icon}
-                            </span>
-                            <span className="relative">
-                              <span className={done ? "text-forest" : "text-neutral-600"}>
-                                {item.name}
-                              </span>
-                              <span className="mt-0.5 block text-xs text-neutral-500">
-                                {done ? "Collected" : "Not collected"}
-                              </span>
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              </Reveal>
-            ))}
+            {chapter.collectibles.length > 0 && (
+              <ul className="mt-4 grid gap-2.5">
+                {chapter.collectibles.map((item) => {
+                  const done = progress.collectibles.has(item.id);
+                  return (
+                    <li
+                      key={item.id}
+                      className={`relative flex items-start gap-3 overflow-hidden rounded-md border px-4 py-3 ${
+                        done
+                          ? "border-clay/50 bg-accent-100"
+                          : "border-dashed border-ink/15 opacity-55"
+                      }`}
+                    >
+                      {done && <Sparkles />}
+                      <span
+                        className={`relative text-lg leading-none ${
+                          done ? "text-clay" : "text-neutral-400"
+                        }`}
+                        aria-hidden
+                      >
+                        {kindOf(item.kind).icon}
+                      </span>
+                      <span className="relative">
+                        <span className={done ? "text-forest" : "text-neutral-600"}>
+                          {item.name}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-neutral-500">
+                          {done ? "Collected" : "Not collected"}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
-        </div>
-      ),
-    });
+        ),
+      });
+    }
   }
 
   if (memories.length > 0) {

@@ -222,9 +222,13 @@ a city whose region the database knew perfectly well.
 Journey". Chapters group by region, so a two-state trip reads as two sections.
 
 **The passport is a booklet, not a scroll.** `PassportBook.tsx` opens on the cover alone, then shows two
-leaves side by side as an open passport does, turned with arrow buttons or the left/right keys. Each leaf
-names its country, region tier and cities, and the folio at the foot repeats state · city with the page
-number — a page read on its own still says where it is. The region tier word comes from `placeLocations`
+leaves side by side as an open passport does, turned with arrow buttons or the left/right keys.
+
+**One leaf per city, not per state.** A trip is usually scoped to one or two states already, so a state
+page holding every city wastes the book — each city gets its own page, the way a real passport gives each
+border its own stamp. The state is the leaf's kicker and the folio at the foot repeats state · city with
+the page number, so a page read on its own still says where it is. `pageStyleFor` is applied per city too,
+so a hill station and a desert valley in the same state print on different paper. The region tier word comes from `placeLocations`
 (`regions.kind`), not `regionsForPlaces`, which returns only a name and so cannot say "union territory".
 
 Only the *screen* is paged: a separate `print:block` branch emits every leaf so printing is unaffected.
