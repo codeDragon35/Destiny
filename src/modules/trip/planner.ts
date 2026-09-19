@@ -3,7 +3,24 @@ import type { Place } from "@/modules/destination/queries";
 export type Interest = "nature" | "culture" | "food" | "hidden_gem";
 
 export type PlannedPlace = Place & { cityName: string; citySlug: string };
-export type PlannedDay = { day: number; cityName: string; places: PlannedPlace[] };
+
+/** Getting from the previous city to this one. */
+export type TravelLeg = {
+  fromCityName: string;
+  toCityName: string;
+  km: number;
+  hours: number;
+  /** True when the leg eats the whole day, leaving no time to sightsee. */
+  fullDay: boolean;
+};
+
+export type PlannedDay = {
+  day: number;
+  cityName: string;
+  places: PlannedPlace[];
+  /** Set on the first day in a new city, when there was somewhere to come from. */
+  travel?: TravelLeg;
+};
 
 export type TripPlan = {
   days: PlannedDay[];
@@ -14,6 +31,62 @@ export type TripPlan = {
 /** A comfortable day of sightseeing before travel and meals are counted. */
 const MINUTES_PER_DAY = 480;
 const DEFAULT_VISIT_MINUTES = 120;
+
+/**
+ * Travel between cities is real time and has to come out of the day. Without
+ * this the planner scheduled McLeod Ganj and Spiti Valley on consecutive days —
+ * 350km apart over Kunzum Pass, which is a multi-day journey, not an overnight.
+ *
+ * Straight-line distance understates a mountain road badly, so the estimate
+ * applies a detour factor and a slower speed the further north and higher the
+ * route runs. It is deliberately pessimistic: overestimating a journey costs a
+ * traveller an easy afternoon, underestimating strands them at a closed pass.
+ */
+const EARTH_RADIUS_KM = 6371;
+
+function haversineKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+) {
+  const toRad = (n: number) => (n * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
+}
+
+export function travelEstimate(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+) {
+  const straight = haversineKm(from, to);
+  // Roads wind; the Himalaya wind far more than the plains.
+  const mountainous = Math.max(from.lat, to.lat) > 30 && straight > 60;
+  const detour = mountainous ? 1.7 : 1.3;
+  const km = Math.round(straight * detour);
+
+  // Beyond about 400km nobody drives — the leg is flown, and what costs the
+  // traveller is the airport either end rather than the distance between.
+  if (!mountainous && straight > 400) {
+    const flightHours = 1.2 + straight / 700;
+    // Transfers, check-in and the wait: roughly three hours around the flight.
+    const hours = Math.round((flightHours + 3) * 10) / 10;
+    return { km, hours, fullDay: hours > 6 };
+  }
+
+  // Mountain roads crawl; the plains run on expressways.
+  const kmh = mountainous ? 28 : 65;
+  const hours = Math.round((km / kmh) * 10) / 10;
+
+  return {
+    km,
+    hours,
+    // Anything over six hours door to door has taken the day.
+    fullDay: hours > 6,
+  };
+}
 
 function scoreFor(place: PlannedPlace, interests: Interest[]) {
   let score = 0;
@@ -27,7 +100,8 @@ function scoreFor(place: PlannedPlace, interests: Interest[]) {
 /**
  * Packs places into days, keeping each day within one city so travellers are not
  * bounced between cities mid-day. Cities are visited in descending order of how
- * well they match the stated interests.
+ * well they match the stated interests, then reordered so the route does not
+ * criss-cross the country, and travel time between them is charged to the day.
  */
 export function planTrip({
   days,
@@ -36,7 +110,14 @@ export function planTrip({
 }: {
   days: number;
   interests: Interest[];
-  placesByCity: { cityName: string; citySlug: string; places: Place[] }[];
+  placesByCity: {
+    cityName: string;
+    citySlug: string;
+    places: Place[];
+    /** Optional so existing callers keep working; without it travel is not costed. */
+    lat?: number;
+    lng?: number;
+  }[];
 }): TripPlan {
   const cities = placesByCity
     .map((c) => {
@@ -58,7 +139,37 @@ export function planTrip({
 
   // Give every city at least one day, then hand spare days to the best matches.
   const allocation = new Map<string, number>();
-  const visitable = cities.slice(0, days);
+  const picked = cities.slice(0, days);
+
+  // Keep the best-matching city first — it is why the traveller is going — then
+  // walk to the nearest unvisited city each time. Ordering by interest alone
+  // sent people back and forth across a state between consecutive days.
+  const coordOf = (c: (typeof picked)[number]) =>
+    c.lat === undefined || c.lng === undefined ? null : { lat: c.lat, lng: c.lng };
+
+  const visitable: typeof picked = [];
+  const remaining = [...picked];
+  visitable.push(remaining.shift() as (typeof picked)[number]);
+  while (remaining.length > 0) {
+    const from = coordOf(visitable[visitable.length - 1]);
+    if (!from) {
+      // No coordinates: fall back to the interest order rather than guessing.
+      visitable.push(...remaining.splice(0));
+      break;
+    }
+    let bestIndex = 0;
+    let bestKm = Infinity;
+    remaining.forEach((candidate, i) => {
+      const to = coordOf(candidate);
+      const km = to ? travelEstimate(from, to).km : Infinity;
+      if (km < bestKm) {
+        bestKm = km;
+        bestIndex = i;
+      }
+    });
+    visitable.push(remaining.splice(bestIndex, 1)[0]);
+  }
+
   for (const c of visitable) allocation.set(c.citySlug, 1);
 
   let spare = days - visitable.length;
@@ -77,15 +188,37 @@ export function planTrip({
   const plan: PlannedDay[] = [];
   let dayNumber = 1;
 
-  for (const city of visitable) {
+  for (const [cityIndex, city] of visitable.entries()) {
     const cityDays = allocation.get(city.citySlug) ?? 1;
     const queue = [...city.ranked];
 
+    // What it costs to get here from the previous stop.
+    const previous = cityIndex > 0 ? visitable[cityIndex - 1] : null;
+    const from = previous ? coordOf(previous) : null;
+    const to = coordOf(city);
+    const leg =
+      previous && from && to
+        ? { ...travelEstimate(from, to), fromCityName: previous.cityName, toCityName: city.cityName }
+        : null;
+
     for (let d = 0; d < cityDays && queue.length > 0; d++) {
       const places: PlannedPlace[] = [];
-      let minutes = 0;
+      // Travel lands on the first day in a city and eats into its sightseeing.
+      const arriving = d === 0 && leg !== null;
+      let minutes = arriving ? Math.round((leg as TravelLeg).hours * 60) : 0;
       // Leave the tail of the queue for this city's remaining days.
       const isLastDayHere = d === cityDays - 1;
+
+      // A journey over six hours is the whole day; nothing else is scheduled.
+      if (arriving && (leg as TravelLeg).fullDay) {
+        plan.push({
+          day: dayNumber++,
+          cityName: city.cityName,
+          places: [],
+          travel: leg as TravelLeg,
+        });
+        continue;
+      }
 
       while (queue.length > 0) {
         const next = queue[0];
@@ -96,7 +229,12 @@ export function planTrip({
         if (!isLastDayHere && places.length >= Math.ceil(city.ranked.length / cityDays)) break;
       }
 
-      plan.push({ day: dayNumber++, cityName: city.cityName, places });
+      plan.push({
+        day: dayNumber++,
+        cityName: city.cityName,
+        places,
+        ...(arriving ? { travel: leg as TravelLeg } : {}),
+      });
     }
   }
 

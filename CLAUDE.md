@@ -134,7 +134,15 @@ uniform card grid reads as a database table and was explicitly rejected.
   entity meaning "inauguration"), so that fallback was removed after it shipped a Jerusalem photo to a Xi'an
   place. Look the QID up and verify its label before adding it; a row without one shows a gradient, which is
   the correct outcome.
-- **Motion** is progressive enhancement only. `Reveal` starts *visible* and hides itself solely for elements
+- **The country map carries a traveller.** A dot traces the states that actually have places, so the map
+shows at a glance where the guide can take you. It rides a CSS `offset-path` (Motion Path) — no GSAP, no
+Lottie; see `docs/route-animation-research.md` for why. Two things that are easy to get wrong: the path
+must be a `path()` string (a `<polyline>` will not do), and the travelling element lives *inside* the SVG
+so `offset-path` shares the viewBox coordinate space rather than needing to be scaled to the rendered size.
+The keyframes are stepped, not linear, so the dot dwells at each state — a constant glide reads as a
+loading spinner.
+
+**Motion** is progressive enhancement only. `Reveal` starts *visible* and hides itself solely for elements
   below the fold — so content still renders if JS never runs, and nothing flickers on load. It also respects
   `prefers-reduced-motion`.
 - Tailwind cannot see interpolated class names: `group-hover:${x}` silently produces no CSS. Store complete
@@ -202,6 +210,15 @@ on warm accent. One book design, different character per destination; do not for
 
 **A trip scoped to one or two regions titles itself after them** — "My Meghalaya Journey", not "My India
 Journey". Chapters group by region, so a two-state trip reads as two sections.
+
+**The passport is a booklet, not a scroll.** `PassportBook.tsx` opens on the cover alone, then shows two
+leaves side by side as an open passport does, turned with arrow buttons or the left/right keys. Each leaf
+names its country, region tier and cities, and the folio at the foot repeats state · city with the page
+number — a page read on its own still says where it is. The region tier word comes from `placeLocations`
+(`regions.kind`), not `regionsForPlaces`, which returns only a name and so cannot say "union territory".
+
+Only the *screen* is paged: a separate `print:block` branch emits every leaf so printing is unaffected.
+Changing one without the other silently breaks the other surface.
 
 **Print and share** come from `PassportActions`: printing uses the browser's own dialog, so "Save as PDF"
 produces the book without shipping a PDF library. The `@media print` rules in `globals.css` drop the app
@@ -317,9 +334,31 @@ Rules the algorithm enforces, each of which is easy to regress:
 - A day never spans two cities, and never exceeds 8 hours of sightseeing.
 - No place appears twice in one trip.
 - Cities are ordered by how well they match the stated interests, so "nature" opens in Zhangjiajie and
-  "culture" opens in Beijing.
+  "culture" opens in Beijing — then reordered nearest-neighbour from that first city so the route does not
+  criss-cross the country between consecutive days.
+- **Travel between cities is charged to the day.** `travelEstimate` turns straight-line distance into hours:
+  a detour factor for winding roads (1.7 in the mountains, 1.3 on the plains), 28 km/h over Himalayan passes
+  against 65 km/h on expressways, and legs over 400km flat are treated as flights (flight time plus three
+  hours of airport). A leg over six hours is a `fullDay` and nothing else is scheduled that day.
 - When the seeded places cannot fill the requested days, the plan reports `unfilledDays` and the UI says so
   rather than silently returning a shorter trip.
+
+**Why travel is costed at all**: the planner once put McLeod Ganj and Spiti Valley on consecutive days as
+places "in Shimla" — 150km from Shimla in opposite directions, and a 10-hour mountain drive apart over
+Kunzum Pass, which is closed most of the year. A plan that cannot physically be walked is worse than a
+shorter one, so the estimate is deliberately pessimistic: overestimating costs an easy afternoon,
+underestimating strands someone at a closed pass.
+
+**A place far from its city should be its own city.** Distant places seeded under a convenient nearby city
+make the itinerary lie, because the planner only costs travel *between cities*. Check with:
+
+```sql
+SELECT round((ST_Distance(p.location::geography, c.location::geography)/1000)::numeric,0) AS km,
+       p.name, c.name FROM places p JOIN cities c ON c.id=p.city_id
+WHERE ST_Distance(p.location::geography, c.location::geography) > 40000 ORDER BY km DESC;
+```
+
+Roughly 60km is the limit of a genuine day trip (Mutianyu from Beijing is fine); beyond that, seed a city.
 
 Generated plans are denormalised into `trips.plan` as JSON, so a saved itinerary stays stable even if the
 underlying places change.

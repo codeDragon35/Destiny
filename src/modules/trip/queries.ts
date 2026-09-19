@@ -172,3 +172,36 @@ export async function regionsForPlaces(placeIds: string[]) {
   }
   return map;
 }
+
+/**
+ * Where each place sits: its region, the tier that region is ("state", "union
+ * territory"), and its city. The passport needs all three to label a page —
+ * `regionsForPlaces` returns only the name, which cannot say "Union territory".
+ */
+export async function placeLocations(placeIds: string[]) {
+  type Row = {
+    placeId: string;
+    regionName: string | null;
+    regionKind: string | null;
+    cityName: string;
+  };
+  if (placeIds.length === 0) return new Map<string, Omit<Row, "placeId">>();
+
+  const rows = await db.execute<Row>(sql`
+    SELECT p.id AS "placeId",
+           r.name AS "regionName",
+           r.kind AS "regionKind",
+           ct.name AS "cityName"
+    FROM places p
+    JOIN cities ct ON ct.id = p.city_id
+    LEFT JOIN regions r ON r.id = ct.region_id
+    WHERE p.id IN (${sql.join(placeIds.map((id) => sql`${id}::uuid`), sql`, `)})
+  `);
+
+  return new Map(
+    rows.map((r) => [
+      r.placeId,
+      { regionName: r.regionName, regionKind: r.regionKind, cityName: r.cityName },
+    ]),
+  );
+}

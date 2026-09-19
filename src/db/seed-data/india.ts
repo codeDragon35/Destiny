@@ -313,6 +313,39 @@ const india: SeedCountry = {
       lng: 77.1734,
       places: [
         {
+          name: "The Ridge",
+          slug: "shimla-ridge",
+          // No verified QID found for Shimla's Ridge; a gradient is correct here.
+          kind: "attraction",
+          summary: "Open promenade along the crest of town, with the Himalaya on show.",
+          lat: 31.1033,
+          lng: 77.1722,
+          visitMinutes: 90,
+        },
+        {
+          name: "Jakhu Temple",
+          slug: "jakhu-temple",
+          wikidataId: "Q6125155",
+          kind: "culture",
+          summary: "Hanuman temple on Shimla's highest peak, reached through cedar forest.",
+          lat: 31.1043,
+          lng: 77.1837,
+          visitMinutes: 120,
+        },
+      ],
+    },
+    {
+      // Its own base, not a Shimla day trip: McLeod Ganj is 150km away over
+      // mountain roads, in the opposite direction to Spiti.
+      name: "Dharamshala",
+      slug: "dharamshala",
+      region: "himachal-pradesh",
+      wikidataId: "Q186182",
+      summary: "Kangra valley town below the Dhauladhar, seat of the Tibetan exile community.",
+      lat: 32.219,
+      lng: 76.3234,
+      places: [
+        {
           name: "McLeod Ganj",
           slug: "mcleod-ganj",
           wikidataId: "Q3072050",
@@ -324,6 +357,19 @@ const india: SeedCountry = {
           bestMonths: [3, 4, 5, 9, 10, 11],
           seasonNote: "Heavy monsoon and winter snow both close mountain roads.",
         },
+      ],
+    },
+    {
+      // Kaza is the base for Spiti. Reaching it is a journey in itself — the
+      // road over Kunzum Pass is shut most of the year.
+      name: "Kaza",
+      slug: "kaza",
+      region: "himachal-pradesh",
+      wikidataId: "Q1013544",
+      summary: "Spiti's main settlement at 3,800m, the base for the valley's monasteries.",
+      lat: 32.2264,
+      lng: 78.0719,
+      places: [
         {
           name: "Spiti Valley",
           slug: "spiti-valley",

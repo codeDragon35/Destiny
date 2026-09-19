@@ -88,6 +88,9 @@ export default async function PlanPage({
       cities.map(async (c) => ({
         cityName: c.name,
         citySlug: c.slug,
+        // Coordinates so the planner can charge travel time between cities.
+        lat: c.lat,
+        lng: c.lng,
         places: await listPlacesForCity(c.id),
       })),
     );

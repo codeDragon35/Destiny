@@ -6,8 +6,9 @@ import { getTripBySlug } from "@/modules/trip/queries";
 import { collectiblesByPlaceIds, type Collectible } from "@/modules/souvenir/queries";
 import { getProgress } from "@/modules/passport/queries";
 import { listMemories } from "@/modules/passport/memories";
-import { regionsForPlaces } from "@/modules/trip/queries";
+import { regionsForPlaces, placeLocations } from "@/modules/trip/queries";
 import PassportActions from "@/components/PassportActions";
+import PassportBook, { type Leaf } from "@/components/PassportBook";
 import { pageStyleFor } from "@/lib/page-style";
 import { auth } from "@/auth";
 import { getPhoto } from "@/modules/media/wikimedia";
@@ -91,6 +92,14 @@ export default async function PassportPage({
   });
 
   const regionByPlace = await regionsForPlaces(placeIds);
+  // The tier word ("state", "union territory") so a page says the right thing.
+  const locations = await placeLocations(placeIds);
+  const kindOfRegion = (region: string) => {
+    for (const loc of locations.values()) {
+      if (loc.regionName === region && loc.regionKind) return loc.regionKind;
+    }
+    return "region";
+  };
   // A trip scoped to one or two states should say so rather than naming the country.
   const regionNames = [...new Set([...regionByPlace.values()])];
   const scopeLabel =
@@ -112,195 +121,293 @@ export default async function PassportPage({
   const visited = progress.places.size;
   const collected = progress.collectibles.size;
   const year = new Date().getFullYear();
+  const holder = session?.user?.email?.split("@")[0] ?? "traveller";
+  // A passport names its issuing country and the region within it as separate
+  // fields. "My Meghalaya Journey" alone loses the country; the cover says both.
+  const regionLine =
+    regionNames.length > 0 && regionNames.length <= 3 ? regionNames.join(" · ") : null;
+  const regionWord = regionNames.length === 1 ? "State" : "States";
+  const passportNo = `${trip.countrySlug.slice(0, 2).toUpperCase()}-${trip.slug
+    .slice(0, 4)
+    .toUpperCase()}`;
+
+  // The cover: forest board, embossed arms, the holder's details, and the
+  // machine-readable strip a real data page carries along its foot.
+  const cover = (
+    <div className="passport-cover relative overflow-hidden rounded-[0.35rem] bg-forest px-7 py-10 text-cream sm:px-12 sm:py-14">
+      <Sparkles />
+      {/* The gilt rule inset from the board edge, as on a passport cover. */}
+      <span className="pointer-events-none absolute inset-3 rounded-[0.2rem] border border-clay/35" />
+      <div className="relative text-center">
+        <p className="font-display text-sm uppercase tracking-[0.42em] text-cream/80 sm:text-base">
+          {trip.countryName}
+        </p>
+        {regionLine && (
+          <p className="mt-2 text-[10px] uppercase tracking-[0.32em] text-clay/90">
+            {regionLine}
+          </p>
+        )}
+
+        <span
+          aria-hidden
+          className="mx-auto mt-7 flex h-20 w-20 items-center justify-center rounded-full border border-clay/50 text-3xl text-clay"
+        >
+          ✦
+        </span>
+
+        <h1 className="mt-7 font-display text-3xl leading-tight sm:text-5xl">
+          My {scopeLabel} Journey
+        </h1>
+        <p className="mt-2 text-xl font-light tracking-[0.3em] text-clay">{year}</p>
+
+        <p className="mt-8 text-[10px] uppercase tracking-[0.35em] text-cream/45">
+          Travel passport
+        </p>
+
+        <dl className="mx-auto mt-9 grid max-w-sm grid-cols-2 gap-x-8 gap-y-4 text-left text-[11px]">
+          <div>
+            <dt className="uppercase tracking-[0.2em] text-cream/45">Country</dt>
+            <dd className="mt-1 text-sm text-cream">{trip.countryName}</dd>
+          </div>
+          <div>
+            <dt className="uppercase tracking-[0.2em] text-cream/45">
+              {regionWord}
+            </dt>
+            <dd className="mt-1 text-sm text-cream">{regionLine ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="uppercase tracking-[0.2em] text-cream/45">Holder</dt>
+            <dd className="mt-1 text-sm text-cream">{holder}</dd>
+          </div>
+          <div>
+            <dt className="uppercase tracking-[0.2em] text-cream/45">Passport no.</dt>
+            <dd className="mt-1 text-sm text-cream">{passportNo}</dd>
+          </div>
+          <div>
+            <dt className="uppercase tracking-[0.2em] text-cream/45">Places visited</dt>
+            <dd className="mt-1 text-sm text-cream">
+              {visited}
+              <span className="text-cream/45">/{placeIds.length}</span>
+            </dd>
+          </div>
+          <div>
+            <dt className="uppercase tracking-[0.2em] text-cream/45">Stamps</dt>
+            <dd className="mt-1 text-sm text-clay">
+              {collected}
+              <span className="text-cream/45">/{allCollectibles.length}</span>
+            </dd>
+          </div>
+        </dl>
+
+        <p className="passport-mrz mt-10 border-t border-cream/15 pt-4 text-cream/35">
+          P&lt;{trip.countryName.slice(0, 3).toUpperCase()}
+          {holder.toUpperCase().replace(/[^A-Z]/g, "")}&lt;&lt;
+          {scopeLabel.toUpperCase().replace(/[^A-Z]/g, "")}&lt;&lt;&lt;{passportNo.replace("-", "")}
+          {year}
+        </p>
+      </div>
+    </div>
+  );
+
+  const leaves: Leaf[] = [];
+
+  // The route map opens the book, as an endpaper map does.
+  if (stops.length > 0 && country) {
+    leaves.push({
+      id: "route",
+      label: "The route",
+      content: (
+        <>
+          <h2 className="font-display text-2xl text-forest">Where you went</h2>
+          <p className="mt-1 text-sm text-neutral-600">
+            {stops.map((s) => s.name).join(" → ")}
+          </p>
+          <div className="mt-5">
+            <RouteMap countryCode={country.code} stops={stops} />
+          </div>
+        </>
+      ),
+    });
+  }
+
+  // One leaf per state, keeping the per-region page character.
+  for (const [regionName, group] of sections.entries()) {
+    const style = pageStyleFor(
+      group.flatMap((c) => c.places.map((p) => p.kind)),
+      regionName,
+    );
+    const tier = kindOfRegion(regionName);
+    const cityNames = group.map((c) => c.cityName);
+    leaves.push({
+      id: regionName,
+      // The folio at the foot names the place, not the paper stock.
+      label: `${regionName} · ${cityNames.join(", ")}`,
+      content: (
+        <div className={`-mx-2 rounded-md px-2 py-3 ${style.surface}`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div>
+              {/* A page read on its own still says which country and tier it is. */}
+              <p className="text-[10px] uppercase tracking-[0.3em] text-neutral-500">
+                {trip.countryName} · {tier}
+              </p>
+              <h2 className={`mt-1 font-display text-3xl ${style.heading}`}>{regionName}</h2>
+              <p className="mt-1.5 text-sm text-neutral-600">
+                {cityNames.join(" · ")}
+              </p>
+            </div>
+            <p className="text-right text-[11px] uppercase tracking-[0.18em] text-neutral-500">
+              {group.length} {group.length === 1 ? "city" : "cities"}
+              <span className="mt-0.5 block text-neutral-500/70">{style.label}</span>
+            </p>
+          </div>
+          <span className={`mt-2 block h-px w-full ${style.rule}`} />
+
+          <div className="mt-6 space-y-8">
+            {group.map((chapter, ci) => (
+              <Reveal key={chapter.cityName} delay={ci * 80}>
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.28em] text-neutral-500">
+                    City · {regionName}
+                  </p>
+                  <h3 className="mt-1 font-display text-xl text-forest">
+                    {chapter.cityName}
+                  </h3>
+
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {chapter.places.map((place) => {
+                      const done = progress.places.has(place.id);
+                      const photo = photos.get(place.id);
+                      return (
+                        <div
+                          key={place.id}
+                          className={`relative overflow-hidden rounded-md border bg-cream shadow-sm ${
+                            done ? "border-clay/40" : "border-ink/[0.08]"
+                          }`}
+                        >
+                          <div className="relative h-32 bg-surface">
+                            {photo ? (
+                              <img
+                                src={photo.url}
+                                alt=""
+                                className={`h-full w-full object-cover ${
+                                  done ? "washed" : "opacity-40 grayscale"
+                                }`}
+                              />
+                            ) : (
+                              <div className="h-full w-full bg-surface" />
+                            )}
+                            {done && (
+                              <span className="stamp-in absolute right-3 top-3 -rotate-12 rounded-md border-2 border-clay bg-cream/90 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-clay shadow-sm">
+                                Visited
+                              </span>
+                            )}
+                          </div>
+                          <p
+                            className={`px-4 py-2.5 text-sm ${
+                              done ? "text-forest" : "text-neutral-500"
+                            }`}
+                          >
+                            {place.name}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {chapter.collectibles.length > 0 && (
+                    <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                      {chapter.collectibles.map((item) => {
+                        const done = progress.collectibles.has(item.id);
+                        return (
+                          <li
+                            key={item.id}
+                            className={`relative flex items-start gap-3 overflow-hidden rounded-md border px-4 py-3 ${
+                              done
+                                ? "border-clay/50 bg-accent-100"
+                                : "border-dashed border-ink/15 opacity-55"
+                            }`}
+                          >
+                            {done && <Sparkles />}
+                            <span
+                              className={`relative text-lg leading-none ${
+                                done ? "text-clay" : "text-neutral-400"
+                              }`}
+                              aria-hidden
+                            >
+                              {kindOf(item.kind).icon}
+                            </span>
+                            <span className="relative">
+                              <span className={done ? "text-forest" : "text-neutral-600"}>
+                                {item.name}
+                              </span>
+                              <span className="mt-0.5 block text-xs text-neutral-500">
+                                {done ? "Collected" : "Not collected"}
+                              </span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  if (memories.length > 0) {
+    leaves.push({
+      id: "memories",
+      label: "Memories",
+      content: (
+        <>
+          <h2 className="font-display text-2xl text-forest">Your memories</h2>
+          <p className="mt-1 text-sm text-neutral-600">
+            What you kept from the trip.
+          </p>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {memories.map((m, i) => (
+              <Reveal key={m.id} delay={i * 70} className="h-full">
+                <figure className="h-full overflow-hidden rounded-xl border border-clay/20 bg-cream">
+                  {m.imagePath && (
+                    <img
+                      src={`/api/uploads/${m.imagePath}`}
+                      alt=""
+                      className="washed h-36 w-full object-cover"
+                    />
+                  )}
+                  {m.note && (
+                    <figcaption className="px-4 py-3 text-sm leading-relaxed text-neutral-600">
+                      {m.note}
+                    </figcaption>
+                  )}
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+        </>
+      ),
+    });
+  }
 
   return (
     <main className="min-h-dvh bg-paper">
-      <div className="mx-auto max-w-3xl px-6 py-16 sm:px-10 sm:py-24">
-        <div className="flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8 sm:py-20">
+        <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
           <Link href={`/trip/${slug}`} className="text-sm text-neutral-600 transition hover:text-clay">
             ← Itinerary
           </Link>
-        </div>
-
-        <header className="passport-page relative mt-10 overflow-hidden rounded-md border border-clay/25 bg-forest p-8 text-cream shadow-lg sm:p-10">
-          <Sparkles />
-          <div className="relative">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[11px] uppercase tracking-[0.2em] text-cream/60">
-                Travel passport — the book
-              </p>
-              <p className="text-[11px] text-cream/50">
-                {session?.user?.email?.split("@")[0] ?? "traveller"} ·{" "}
-                {trip.countrySlug.slice(0, 2).toUpperCase()}-{trip.slug.slice(0, 4).toUpperCase()}
-              </p>
-            </div>
-
-            <h1 className="mt-4 font-display text-4xl sm:text-5xl">My {scopeLabel} Journey</h1>
-            <p className="mt-1 text-2xl font-light text-clay">{year}</p>
-
-            <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm">
-              <span className="text-cream/70">
-                <span className="font-display text-2xl text-cream">{sections.size}</span> pages
-              </span>
-              <span className="text-cream/70">
-                <span className="font-display text-2xl text-cream">{visited}</span>
-                <span className="text-cream/50">/{placeIds.length}</span> visited
-              </span>
-              <span className="text-cream/70">
-                <span className="font-display text-2xl text-clay">{collected}</span>
-                <span className="text-cream/50">/{allCollectibles.length}</span> stamps
-              </span>
-              {memories.length > 0 && (
-                <span className="text-cream/70">
-                  <span className="font-display text-2xl text-cream">{memories.length}</span> kept
-                </span>
-              )}
-            </div>
-          </div>
-        </header>
-
-        <div className="mt-6">
           <PassportActions title={`My ${scopeLabel} Journey`} />
         </div>
 
-        {stops.length > 0 && country && (
-          <section className="mt-8 overflow-hidden rounded-2xl border border-ink/[0.08] bg-cream/60 p-4 sm:p-6">
-            <RouteMap countryCode={country.code} stops={stops} />
-          </section>
-        )}
-
-        <div className="mt-14 space-y-14">
-          {[...sections.entries()].map(([regionName, group], si) => {
-            const style = pageStyleFor(
-              group.flatMap((c) => c.places.map((p) => p.kind)),
-              regionName,
-            );
-            return (
-            <section
-              key={regionName}
-              className={`passport-chapter rounded-md p-6 sm:p-8 ${style.surface}`}
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <h2 className={`font-display text-3xl ${style.heading}`}>{regionName}</h2>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-neutral-500">
-                  {style.label} · {String(si + 1).padStart(2, "0")} · {group.length}{" "}
-                  {group.length === 1 ? "stop" : "stops"}
-                </p>
-              </div>
-              <span className={`mt-2 block h-px w-full ${style.rule}`} />
-
-              <div className="mt-6 space-y-10">
-                {group.map((chapter, ci) => (
-                  <Reveal key={chapter.cityName} delay={ci * 80}>
-                    <div className="passport-page">
-                      <h3 className="font-display text-2xl text-forest">{chapter.cityName}</h3>
-
-                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                        {chapter.places.map((place) => {
-                          const done = progress.places.has(place.id);
-                          const photo = photos.get(place.id);
-                          return (
-                            <div
-                              key={place.id}
-                              className={`relative overflow-hidden rounded-md border bg-cream shadow-sm ${
-                                done ? "border-clay/40" : "border-ink/[0.08]"
-                              }`}
-                            >
-                              <div className="relative h-36 bg-surface">
-                                {photo ? (
-                                  <img
-                                    src={photo.url}
-                                    alt=""
-                                    className={`h-full w-full object-cover ${done ? "washed" : "opacity-40 grayscale"}`}
-                                  />
-                                ) : (
-                                  <div className="h-full w-full bg-surface" />
-                                )}
-                                {done && (
-                                  <span className="stamp-in absolute right-3 top-3 rounded-md border-2 border-clay bg-cream/90 px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-clay shadow-sm">
-                                    Visited
-                                  </span>
-                                )}
-                              </div>
-                              <p className={`px-4 py-3 text-sm ${done ? "text-forest" : "text-neutral-500"}`}>
-                                {place.name}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {chapter.collectibles.length > 0 && (
-                        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                          {chapter.collectibles.map((item) => {
-                            const done = progress.collectibles.has(item.id);
-                            return (
-                              <li
-                                key={item.id}
-                                className={`relative flex items-start gap-3 overflow-hidden rounded-md border px-5 py-4 ${
-                                  done
-                                    ? "border-clay/50 bg-accent-100"
-                                    : "border-dashed border-ink/15 opacity-55"
-                                }`}
-                              >
-                                {done && <Sparkles />}
-                                <span
-                                  className={`relative text-lg leading-none ${done ? "text-clay" : "text-neutral-400"}`}
-                                  aria-hidden
-                                >
-                                  {kindOf(item.kind).icon}
-                                </span>
-                                <span className="relative">
-                                  <span className={done ? "text-forest" : "text-neutral-600"}>
-                                    {item.name}
-                                  </span>
-                                  <span className="mt-0.5 block text-xs text-neutral-500">
-                                    {done ? "Collected" : "Not collected"}
-                                  </span>
-                                </span>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            </section>
-            );
-          })}
+        <div className="mt-8">
+          <PassportBook cover={cover} leaves={leaves} />
         </div>
-        {memories.length > 0 && (
-          <section className="mt-16">
-            <div className="flex items-baseline gap-3">
-              <h2 className="font-display text-2xl font-medium text-forest">Your memories</h2>
-              <span className="h-px flex-1 bg-ink/5" />
-            </div>
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
-              {memories.map((m, i) => (
-                <Reveal key={m.id} delay={i * 70} className="h-full">
-                  <figure className="h-full overflow-hidden rounded-xl border border-clay/20 bg-cream">
-                    {m.imagePath && (
-                      <img
-                        src={`/api/uploads/${m.imagePath}`}
-                        alt=""
-                        className="washed h-40 w-full object-cover"
-                      />
-                    )}
-                    {m.note && (
-                      <figcaption className="px-4 py-3 text-sm leading-relaxed text-neutral-600">
-                        {m.note}
-                      </figcaption>
-                    )}
-                  </figure>
-                </Reveal>
-              ))}
-            </div>
-          </section>
-        )}
 
-        <div className="mt-16 text-center">
+        <div className="mt-12 text-center print:hidden">
           <Link
             href={`/trip/${slug}/collect`}
             className="text-sm text-clay transition hover:text-clay/80"

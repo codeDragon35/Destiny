@@ -181,7 +181,38 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                     <span className="text-sm text-neutral-600">{hours(minutes)}</span>
                   </div>
 
+                  {/* Getting there is part of the day, and a long leg is the
+                      whole of it — saying so is what stops the plan promising
+                      two distant valleys on consecutive days. */}
+                  {day.travel && (
+                    <div
+                      className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-6 py-3 text-sm ${
+                        day.travel.fullDay
+                          ? "border-clay/20 bg-clay/5 text-clay"
+                          : "border-ink/[0.08] bg-surface/40 text-neutral-700"
+                      }`}
+                    >
+                      <span aria-hidden>→</span>
+                      <span>
+                        Travel from {day.travel.fromCityName} to {day.travel.toCityName}
+                      </span>
+                      <span className="text-xs text-neutral-600">
+                        ≈{day.travel.km} km · {day.travel.hours}h
+                      </span>
+                      {day.travel.fullDay && (
+                        <span className="w-full text-xs text-clay/90">
+                          A full day on the road — nothing else is planned.
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <ul className="divide-y divide-ink/10">
+                    {day.places.length === 0 && !day.travel && (
+                      <li className="px-6 py-4 text-sm text-neutral-600">
+                        Nothing scheduled — a day to yourself.
+                      </li>
+                    )}
                     {day.places.map((place) => (
                       <li key={place.id} className="flex gap-4 px-6 py-4">
                         <div className="hidden h-20 w-28 shrink-0 overflow-hidden rounded-lg sm:block">

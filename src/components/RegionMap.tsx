@@ -83,26 +83,57 @@ export default function RegionMap({
       offsetY + (maxLat - lat) * scale,
     ];
 
-    return {
-      project: projectPoint,
-      paths: rings.map((r) => ({
-        slug: r.slug,
-        name: r.name,
-        d: r.rings
-          .map(
-            (ring) =>
-              "M" +
-              ring
-                .map((p) => projectPoint(p[0], p[1]).map((n) => n.toFixed(1)).join(","))
-                .join("L") +
-              "Z",
-          )
-          .join(" "),
-      })),
-    };
+    const built = rings.map((r) => ({
+      slug: r.slug,
+      name: r.name,
+      // Centre of the region's largest ring, used to route the traveller dot.
+      centre: (() => {
+        const biggest = r.rings.reduce((a, b) => (b.length > a.length ? b : a), r.rings[0] ?? []);
+        if (biggest.length === 0) return null;
+        const pts = biggest.map((pt) => projectPoint(pt[0], pt[1]));
+        const sx = pts.reduce((n, q) => n + q[0], 0) / pts.length;
+        const sy = pts.reduce((n, q) => n + q[1], 0) / pts.length;
+        return [sx, sy] as [number, number];
+      })(),
+      d: r.rings
+        .map(
+          (ring) =>
+            "M" +
+            ring
+              .map((p) => projectPoint(p[0], p[1]).map((n) => n.toFixed(1)).join(","))
+              .join("L") +
+            "Z",
+        )
+        .join(" "),
+    }));
+
+    return { project: projectPoint, paths: built };
   }, [features]);
 
   void project;
+
+  /**
+   * A traveller tracing the states that actually have places, so the map shows
+   * at a glance where the guide can take you. Drawn as a `path()` string
+   * because CSS Motion Path needs one — a `<polyline>` will not do.
+   *
+   * Ordered west to east so the dot sweeps across the country rather than
+   * jumping about; fewer than two mapped states means there is no tour to draw.
+   */
+  const tour = useMemo(() => {
+    const stops = paths
+      .filter((p) => (bySlug.get(p.slug)?.placeCount ?? 0) > 0 && p.centre)
+      .map((p) => ({ slug: p.slug, centre: p.centre as [number, number] }))
+      .sort((a, b) => a.centre[0] - b.centre[0]);
+
+    if (stops.length < 2) return null;
+    return {
+      stops,
+      d:
+        "M" +
+        stops.map((s) => s.centre.map((n) => n.toFixed(1)).join(",")).join("L"),
+    };
+  }, [paths, bySlug]);
 
   const active = hovered ? bySlug.get(hovered) : null;
   const activeName = paths.find((p) => p.slug === hovered)?.name;
@@ -144,6 +175,47 @@ export default function RegionMap({
             />
           );
         })}
+
+        {tour && (
+          <g className="pointer-events-none">
+            {/* The line between mapped states, drawing itself in once. */}
+            <path
+              className="region-tour-line"
+              d={tour.d}
+              fill="none"
+              stroke={accentHex}
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeDasharray="5 7"
+              opacity={0.45}
+              vectorEffect="non-scaling-stroke"
+            />
+            {tour.stops.map((stop, i) => (
+              <circle
+                key={stop.slug}
+                className="region-tour-stop"
+                style={{ animationDelay: `${0.5 + i * 0.28}s` }}
+                cx={stop.centre[0]}
+                cy={stop.centre[1]}
+                r={3}
+                fill={accentHex}
+                opacity={0.75}
+              />
+            ))}
+
+            {/* The traveller. Inside the SVG, so `offset-path` shares the
+                viewBox coordinate space and needs no scaling to the rendered
+                size. The trail is a second, larger dot lagging behind it. */}
+            <g
+              className="region-traveller"
+              style={{ offsetPath: `path('${tour.d}')` } as React.CSSProperties}
+            >
+              <circle r={9} fill={accentHex} opacity={0.18} />
+              <circle r={4.5} fill={accentHex} />
+              <circle r={2} fill="#FFF9ED" opacity={0.9} />
+            </g>
+          </g>
+        )}
       </svg>
 
       {hovered && (
