@@ -41,6 +41,12 @@ miss when `REDIS_URL` is unset or Redis is down, so the app works either way —
 missing `REDIS_URL` looks identical to a working cache with zero hits. Check `redis-cli DBSIZE` before
 concluding caching is broken.
 
+**The Postgres pool is cached on `globalThis`** (`src/db/client.ts`). Next.js re-evaluates modules on hot
+reload, so a plain `postgres(...)` at module scope opens a fresh pool on every file save while the old ones
+linger — a long editing session exhausts Postgres's 100-connection default and every page starts failing
+with `sorry, too many clients already`. If it happens anyway, `docker compose restart postgres` clears it.
+Standalone scripts (`npx tsx`) must call `await sql.end()`, or each run leaks its own pool.
+
 Host ports are **5433** (Postgres) and **6380** (Redis), not the defaults — this machine already runs a
 local Postgres on 5432. `DATABASE_URL` overrides the default connection string; see `.env.example`.
 

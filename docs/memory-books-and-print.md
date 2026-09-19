@@ -3,6 +3,9 @@
 A second way into the app, and the first thing in it anyone would pay for. Collected 2026-09-20.
 Nothing here is built; this is a decision record, not a plan of record.
 
+Which library builds the layout surface itself is decided separately, in
+`docs/layout-canvas-research.md`.
+
 ## The short version
 
 Today the passport is the **end of a planned trip**: you plan an itinerary, tick what you saw, and the book
