@@ -422,9 +422,11 @@ Rules the algorithm enforces, each of which is easy to regress:
   that, the arriving city spent its single allotted day on the road and its places were never scheduled —
   and *adding days did not help*, which made the shortfall impossible for a traveller to act on. Travel days
   come out of the requested budget: asking for two days gets two, one of which may be entirely on the road.
-- **The trip starts and ends where the traveller does.** An optional origin (any seeded city, asked on the
-  planner) makes the plan open with the journey in and close with the journey home, both costed like any
-  other leg. Without it the itinerary dropped people in Kaza and stopped. The first city is chosen as the
+- **The trip starts and ends where the traveller does.** The origin is **required** on the planner — left
+  optional, it was skipped, and the plan silently became a list of places that began mid-trip and ended
+  nowhere. With it, the plan opens with the journey in and closes with the journey home, both costed like
+  any other leg. A trip saved without one (or from before this existed) says so on the itinerary rather
+  than quietly omitting the journey. Without it the itinerary dropped people in Kaza and stopped. The first city is chosen as the
   one nearest the origin, so the trip runs outward and back rather than crossing the region to begin.
 - **A long journey spans days, not hours.** `TravelLeg.days` is `ceil(hours / a day's travelling)`, and a
   leg that takes three days emits three. Treating every journey as at most one day let a 25-hour haul sit

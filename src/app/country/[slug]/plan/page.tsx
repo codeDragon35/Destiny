@@ -311,14 +311,21 @@ export default async function PlanPage({
                 <label htmlFor="origin" className="block text-xs text-neutral-600">
                   Where are you starting from?
                 </label>
+                {/* Required: without it the plan cannot cost the journey there
+                    or bring the traveller home, and silently produced a list of
+                    places that began mid-trip and ended nowhere. */}
                 <input
                   id="origin"
                   name="origin"
                   list="origin-cities"
+                  required
                   placeholder="Delhi"
                   autoComplete="off"
                   className="mt-1.5 w-44 rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
                 />
+                <p className="mt-1 text-[11px] text-neutral-500">
+                  We&apos;ll plan the way there and back.
+                </p>
                 <datalist id="origin-cities">
                   {originChoices.map((c) => (
                     <option key={c.slug} value={c.name} />

@@ -184,6 +184,23 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
         {/* Name what was dropped. "Not enough places" was misleading when the
             real cause was travel eating the days, and it never said which of
             the traveller's own choices did not make it. */}
+        {/* A trip with no origin has no journey there and no way home. Say so,
+            rather than presenting a list of places that starts mid-trip. */}
+        {!trip.plan.origin && (
+          <p className="mt-6 rounded-xl border border-ink/10 bg-surface/50 px-5 py-4 text-sm text-neutral-700">
+            This plan doesn&apos;t include getting to {cities[0] ?? trip.countryName} or home
+            again — it was made without a starting point.{" "}
+            <Link
+              href={`/country/${trip.countrySlug}/plan?days=${trip.days}${
+                trip.regionSlugs?.length === 1 ? `&region=${trip.regionSlugs[0]}` : ""
+              }`}
+              className="text-clay underline underline-offset-2 hover:text-clay/80"
+            >
+              Plan it with the journey included →
+            </Link>
+          </p>
+        )}
+
         {droppedNames.length > 0 && (
           <div className="mt-6 rounded-xl border border-clay/20 bg-clay/5 px-5 py-4 text-sm text-clay/90">
             <p>
