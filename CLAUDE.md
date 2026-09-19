@@ -350,6 +350,10 @@ Open questions, the first two blocking:
 - People photograph people. A featured photo needs the same care about identifiable faces that any
   published image does.
 
+A related but distinct idea — uploading photos to get a passport *without* planning a trip, and ordering it
+and other keepsakes in print — is written up in `docs/memory-books-and-print.md`. It shares the place
+resolution described above, and would be the app's first paid surface.
+
 Both ideas depend on **user avatars** below — a competition with two-letter initials as its leaderboard is
 not much of a prize.
 
