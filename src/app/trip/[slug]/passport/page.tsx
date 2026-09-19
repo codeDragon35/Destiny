@@ -31,6 +31,13 @@ type CityChapter = {
 
 type PlacePhoto = { url: string } | null;
 
+/**
+ * Places per leaf. Two large cards and their captions is about what fits a
+ * passport page at the size the book renders; more and the leaf scrolls past
+ * the booklet around it.
+ */
+const PLACES_PER_LEAF = 2;
+
 export default async function PassportPage({
   params,
 }: {
@@ -277,10 +284,24 @@ export default async function PassportPage({
       );
       const visitedHere = chapter.places.filter((p) => progress.places.has(p.id)).length;
 
+      // A leaf is a page, and a page holds a page's worth. Letting a city's
+      // places all land on one leaf made it scroll far past the book it sits
+      // in — a city with ten places produced one enormous page.
+      const sheets: typeof chapter.places[] = [];
+      for (let i = 0; i < chapter.places.length; i += PLACES_PER_LEAF) {
+        sheets.push(chapter.places.slice(i, i + PLACES_PER_LEAF));
+      }
+      if (sheets.length === 0) sheets.push([]);
+
+      sheets.forEach((sheet, sheetIndex) => {
+      const continued = sheetIndex > 0;
       leaves.push({
-        id: `${regionName}-${chapter.cityName}`,
+        id: `${regionName}-${chapter.cityName}-${sheetIndex}`,
         // The folio at the foot names the place, not the paper stock.
-        label: `${regionName} · ${chapter.cityName}`,
+        label:
+          sheets.length > 1
+            ? `${regionName} · ${chapter.cityName} ${sheetIndex + 1}/${sheets.length}`
+            : `${regionName} · ${chapter.cityName}`,
         content: (
           <div className={`-mx-2 rounded-md px-2 py-3 ${style.surface}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -291,9 +312,16 @@ export default async function PassportPage({
                 </p>
                 <h2 className={`mt-1 font-display text-3xl ${style.heading}`}>
                   {chapter.cityName}
+                  {continued && (
+                    <span className="ml-2 align-middle text-sm font-normal text-neutral-500">
+                      continued
+                    </span>
+                  )}
                 </h2>
               </div>
               <p className="shrink-0 whitespace-nowrap text-right text-[11px] uppercase tracking-[0.18em] text-neutral-500">
+                {/* The city's total, not this sheet's — the count is about the
+                    place, and repeating "2/2" on each sheet would mislead. */}
                 {visitedHere}/{chapter.places.length}{" "}
                 {chapter.places.length === 1 ? "place" : "places"}
                 <span className="mt-0.5 block normal-case tracking-normal text-neutral-500/70">
@@ -304,7 +332,7 @@ export default async function PassportPage({
             <span className={`mt-2 block h-px w-full ${style.rule}`} />
 
             <div className="mt-6 space-y-4">
-              {chapter.places.map((place, pi) => {
+              {sheet.map((place, pi) => {
                 const done = progress.places.has(place.id);
                 const photo = photos.get(place.id);
                 return (
@@ -348,7 +376,7 @@ export default async function PassportPage({
               })}
             </div>
 
-            {chapter.collectibles.length > 0 && (
+            {sheetIndex === sheets.length - 1 && chapter.collectibles.length > 0 && (
               <ul className="mt-4 grid gap-2.5">
                 {chapter.collectibles.map((item) => {
                   const done = progress.collectibles.has(item.id);
@@ -385,6 +413,7 @@ export default async function PassportPage({
             )}
           </div>
         ),
+      });
       });
     }
   }

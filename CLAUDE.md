@@ -231,6 +231,12 @@ Journey". Chapters group by region, so a two-state trip reads as two sections.
 **The passport is a booklet, not a scroll.** `PassportBook.tsx` opens on the cover alone, then shows two
 leaves side by side as an open passport does, turned with arrow buttons or the left/right keys.
 
+**A leaf holds a page's worth.** `PLACES_PER_LEAF` chunks a city's places across as many leaves as it
+takes, numbered "Mumbai 1/2" in the folio and marked "continued" — a city with ten places otherwise built
+one enormous page that scrolled far past the book around it. Collectibles print on the last sheet only, or
+they repeat on every one. The leaf body also scrolls within itself and the leaf is capped to the viewport,
+since `overflow: hidden` on the paper silently *clipped* anything that did not fit.
+
 **One leaf per city, not per state.** A trip is usually scoped to one or two states already, so a state
 page holding every city wastes the book — each city gets its own page, the way a real passport gives each
 border its own stamp. The state is the leaf's kicker and the folio at the foot repeats state · city with

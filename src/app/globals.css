@@ -214,6 +214,9 @@
 .passport-leaf {
   position: relative;
   min-height: 30rem;
+  /* A page is a page: the book must not grow taller than the screen it is
+     read on, or turning to the next spread means scrolling to find it. */
+  max-height: min(42rem, 78vh);
   display: flex;
   flex-direction: column;
   /* Aged paper: a warm ground with a faint fibre wash across it. */
@@ -257,6 +260,24 @@
 .passport-leaf-body {
   flex: 1;
   padding: 1.75rem 1.5rem 0;
+  /* Chunking keeps a leaf to a page's worth, but content varies — a long
+     summary or an extra collectible must scroll within the leaf rather than be
+     clipped by the overflow:hidden that keeps the paper's rounded corners. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Printing has no leaf to scroll inside: every page prints in full. */
+@media print {
+  .passport-leaf-body {
+    overflow-y: visible;
+  }
+
+  .passport-leaf {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 @media (min-width: 640px) {
