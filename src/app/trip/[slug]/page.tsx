@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Reveal from "@/components/Reveal";
-import { getTripBySlug, regionsForPlaces } from "@/modules/trip/queries";
+import { getTripBySlug, regionsForPlaces, tripPlaceOptions } from "@/modules/trip/queries";
 import { collectiblesByPlaceIds } from "@/modules/souvenir/queries";
 import {
   eventsForPlaces,
@@ -97,6 +97,11 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
       ? regionNames.join(" & ")
       : trip.countryName;
   const cities = [...new Set(days.map((d) => d.cityName))];
+  // Places the traveller chose that the planner could not fit.
+  const scheduledIds = new Set(placeIds);
+  const droppedNames = (
+    await tripPlaceOptions((trip.placeIds ?? []).filter((id) => !scheduledIds.has(id)))
+  ).map((p) => p.name);
 
   return (
     <main className="relative min-h-dvh bg-paper">
@@ -158,7 +163,38 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
           )}
         </div>
 
-        {trip.plan.unfilledDays > 0 && (
+        {/* Name what was dropped. "Not enough places" was misleading when the
+            real cause was travel eating the days, and it never said which of
+            the traveller's own choices did not make it. */}
+        {droppedNames.length > 0 && (
+          <div className="mt-6 rounded-xl border border-clay/20 bg-clay/5 px-5 py-4 text-sm text-clay/90">
+            <p>
+              {droppedNames.join(", ")} didn&apos;t fit{" "}
+              {days.length === 1 ? "this single day" : `these ${days.length} days`} — the travel
+              between stops took the time.
+            </p>
+            {/* Advise, don't just report: the planner knows exactly how many
+                days this trip needs, so say the number. */}
+            {trip.plan.daysNeeded ? (
+              <p className="mt-2">
+                This trip needs <strong className="font-medium">{trip.plan.daysNeeded} days</strong>{" "}
+                to see everything you picked.{" "}
+                <Link
+                  href={`/country/${trip.countrySlug}/plan?days=${trip.plan.daysNeeded}${
+                    trip.regionSlugs?.length === 1 ? `&region=${trip.regionSlugs[0]}` : ""
+                  }`}
+                  className="underline underline-offset-2 hover:text-clay"
+                >
+                  Replan with {trip.plan.daysNeeded} days →
+                </Link>
+              </p>
+            ) : (
+              <p className="mt-2">Ask for more days, or drop a stop.</p>
+            )}
+          </div>
+        )}
+
+        {trip.plan.unfilledDays > 0 && droppedNames.length === 0 && (
           <p className="mt-6 rounded-xl border border-clay/20 bg-clay/5 px-5 py-4 text-sm text-clay/90">
             We planned {days.length} of your {trip.days} days — we don&apos;t have enough places
             in {trip.countryName} yet to fill the rest.

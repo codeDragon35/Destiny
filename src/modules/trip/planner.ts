@@ -26,6 +26,13 @@ export type TripPlan = {
   days: PlannedDay[];
   /** Days the user asked for that the seeded places cannot fill. */
   unfilledDays: number;
+  /**
+   * The smallest number of days that fits every chosen place, when that is more
+   * than was asked for. Lets the itinerary say "this trip needs 5 days" rather
+   * than only that something did not fit. Null when the day count is not the
+   * problem; absent on trips planned before this existed.
+   */
+  daysNeeded?: number | null;
 };
 
 /** A comfortable day of sightseeing before travel and meals are counted. */
@@ -86,6 +93,30 @@ export function travelEstimate(
     // Anything over six hours door to door has taken the day.
     fullDay: hours > 6,
   };
+}
+
+/**
+ * The smallest number of days that fits every chosen place, found by asking the
+ * planner itself rather than by a second estimate that could disagree with it.
+ *
+ * "Your trip needs 5 days, you asked for 2" is advice a traveller can act on;
+ * "some places did not fit" leaves them guessing how many more to ask for.
+ * Returns null when even the ceiling cannot fit them — the places themselves
+ * are then the problem, not the day count.
+ */
+export function daysNeededFor(
+  input: Parameters<typeof planTrip>[0],
+  ceiling = 30,
+): number | null {
+  const wanted = new Set(
+    input.placesByCity.flatMap((c) => c.places.map((p) => p.id)),
+  );
+  for (let d = input.days; d <= ceiling; d++) {
+    const attempt = planTrip({ ...input, days: d });
+    const got = new Set(attempt.days.flatMap((day) => day.places.map((p) => p.id)));
+    if ([...wanted].every((id) => got.has(id))) return d;
+  }
+  return null;
 }
 
 function scoreFor(place: PlannedPlace, interests: Interest[]) {
@@ -172,7 +203,30 @@ export function planTrip({
 
   for (const c of visitable) allocation.set(c.citySlug, 1);
 
-  let spare = days - visitable.length;
+  // A full-day journey needs a day of its own. Without counting it here, the
+  // arriving city spends its only allotted day on the road and its places are
+  // never scheduled — adding more days did not help, which made the shortfall
+  // impossible for a traveller to act on.
+  const countTravelDays = (list: typeof visitable) => {
+    let n = 0;
+    for (let i = 1; i < list.length; i++) {
+      const from = coordOf(list[i - 1]);
+      const to = coordOf(list[i]);
+      if (from && to && travelEstimate(from, to).fullDay) n++;
+    }
+    return n;
+  };
+  const travelDays = countTravelDays(visitable);
+
+  // Travel days come out of the requested budget: a traveller who asks for two
+  // days gets two, one of which may be spent entirely on the road.
+  let spare = days - visitable.length - travelDays;
+  while (spare < 0 && visitable.length > 1) {
+    // Drop the least relevant city rather than overrun the days asked for.
+    const dropped = visitable.pop() as (typeof visitable)[number];
+    allocation.delete(dropped.citySlug);
+    spare = days - visitable.length - countTravelDays(visitable);
+  }
   for (let i = 0; spare > 0; i = (i + 1) % visitable.length) {
     const city = visitable[i];
     const used = allocation.get(city.citySlug) ?? 0;
@@ -201,24 +255,24 @@ export function planTrip({
         ? { ...travelEstimate(from, to), fromCityName: previous.cityName, toCityName: city.cityName }
         : null;
 
+    // A journey over six hours is the whole day, taken before any sightseeing
+    // here begins — its own day, not one of this city's.
+    if (leg?.fullDay) {
+      plan.push({
+        day: dayNumber++,
+        cityName: city.cityName,
+        places: [],
+        travel: leg,
+      });
+    }
+
     for (let d = 0; d < cityDays && queue.length > 0; d++) {
       const places: PlannedPlace[] = [];
-      // Travel lands on the first day in a city and eats into its sightseeing.
-      const arriving = d === 0 && leg !== null;
-      let minutes = arriving ? Math.round((leg as TravelLeg).hours * 60) : 0;
+      // A shorter journey lands on the first day here and eats into it.
+      const arriving = d === 0 && leg !== null && !leg.fullDay;
+      let minutes = arriving ? Math.round(leg.hours * 60) : 0;
       // Leave the tail of the queue for this city's remaining days.
       const isLastDayHere = d === cityDays - 1;
-
-      // A journey over six hours is the whole day; nothing else is scheduled.
-      if (arriving && (leg as TravelLeg).fullDay) {
-        plan.push({
-          day: dayNumber++,
-          cityName: city.cityName,
-          places: [],
-          travel: leg as TravelLeg,
-        });
-        continue;
-      }
 
       while (queue.length > 0) {
         const next = queue[0];

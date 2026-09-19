@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import type { PlannedDay } from "./planner";
+import type { TripPlan } from "./planner";
 
 export type SavedTrip = {
   id: string;
@@ -9,7 +9,7 @@ export type SavedTrip = {
   interests: string[];
   dietary: string | null;
   budget: number | null;
-  plan: { days: PlannedDay[]; unfilledDays: number };
+  plan: TripPlan;
   countryName: string;
   countrySlug: string;
   userId: string | null;

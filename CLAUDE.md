@@ -407,8 +407,21 @@ Rules the algorithm enforces, each of which is easy to regress:
   a detour factor for winding roads (1.7 in the mountains, 1.3 on the plains), 28 km/h over Himalayan passes
   against 65 km/h on expressways, and legs over 400km flat are treated as flights (flight time plus three
   hours of airport). A leg over six hours is a `fullDay` and nothing else is scheduled that day.
+- **A full-day journey gets a day of its own**, budgeted in the allocation before places are packed. Without
+  that, the arriving city spent its single allotted day on the road and its places were never scheduled —
+  and *adding days did not help*, which made the shortfall impossible for a traveller to act on. Travel days
+  come out of the requested budget: asking for two days gets two, one of which may be entirely on the road.
+- **The plan says how many days the trip actually needs.** `daysNeededFor` re-runs the planner with growing
+  day counts until every chosen place fits, and stores the answer as `plan.daysNeeded`. "This trip needs 3
+  days to see everything you picked" is advice a traveller can act on; "some places did not fit" leaves them
+  guessing. It is computed once at save time, and asks the planner itself rather than making a second
+  estimate that could disagree with it.
 - When the seeded places cannot fill the requested days, the plan reports `unfilledDays` and the UI says so
   rather than silently returning a shorter trip.
+
+**Never blame the traveller for the planner's shortfall.** A place they chose that the plan could not fit
+is "not on your itinerary", never "not in your plan" — they did plan it; we ran out of days. The itinerary
+names the dropped places and links to a replan at the needed length.
 
 **Why travel is costed at all**: the planner once put McLeod Ganj and Spiti Valley on consecutive days as
 places "in Shimla" — 150km from Shimla in opposite directions, and a 10-hour mountain drive apart over

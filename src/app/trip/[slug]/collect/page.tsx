@@ -78,6 +78,8 @@ export default async function CollectPage({
     if (list.length === 0) cities.delete(name);
   }
 
+  const unscheduledCount = allPlaces.filter((p) => !scheduled.has(p.id)).length;
+
   async function save(formData: FormData) {
     "use server";
     const target = await tripAccess(slug);
@@ -131,6 +133,16 @@ export default async function CollectPage({
           Tick everything you managed — we&apos;ll turn it into your passport.
         </p>
 
+        {/* Explain the badge once, here, rather than leaving it to be guessed
+            at on each card. The traveller chose these; we could not fit them. */}
+        {unscheduledCount > 0 && (
+          <p className="mt-4 rounded-xl border border-clay/20 bg-clay/5 px-5 py-4 text-sm text-clay/90">
+            {unscheduledCount === 1 ? "One place you chose" : `${unscheduledCount} places you chose`}{" "}
+            didn&apos;t fit the {trip.days}-day itinerary we built — travel between
+            them took the time. If you got there anyway, tick it and it goes in your passport.
+          </p>
+        )}
+
         <form action={save} className="mt-12">
           <div className="space-y-10">
             {[...cities.entries()].map(([cityName, places]) => {
@@ -174,12 +186,13 @@ export default async function CollectPage({
                                   ? ` · ${(place.visitMinutes / 60).toFixed(1).replace(/\.0$/, "")}h`
                                   : ""}
                               </span>
-                              {/* Chosen but never scheduled — say so, or being
-                                  offered a place the itinerary never mentioned
-                                  reads as a bug. */}
+                              {/* The traveller chose this place; the planner ran
+                                  out of days before reaching it. Say that the
+                                  itinerary missed it, never that they did — the
+                                  shortfall is ours, and they may well have gone. */}
                               {!scheduled.has(place.id) && (
                                 <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] uppercase tracking-wide text-neutral-600">
-                                  Not in your plan
+                                  Not on your itinerary
                                 </span>
                               )}
                             </span>

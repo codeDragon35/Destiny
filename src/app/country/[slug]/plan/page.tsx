@@ -9,7 +9,7 @@ import {
   listPlacesForCity,
   activitiesByPlaceIds,
 } from "@/modules/destination/queries";
-import { planTrip, type Interest } from "@/modules/trip/planner";
+import { planTrip, daysNeededFor, type Interest } from "@/modules/trip/planner";
 import { saveTrip } from "@/modules/trip/queries";
 import { auth } from "@/auth";
 import { accentFor } from "@/lib/accent";
@@ -123,7 +123,12 @@ export default async function PlanPage({
       }));
     }
 
-    const plan = planTrip({ days, interests, placesByCity });
+    const input = { days, interests, placesByCity };
+    const plan = planTrip(input);
+    // Worked out once, at save time: how many days this actually needs, so the
+    // itinerary can advise rather than just report a shortfall.
+    const needed = daysNeededFor(input);
+    plan.daysNeeded = needed !== null && needed > days ? needed : null;
     const tripSlug = randomUUID().slice(0, 8);
     const session = await auth();
 
