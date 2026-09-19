@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { kindOf } from "@/components/CollectibleBadge";
 import { tripAccess } from "@/modules/trip/access";
+import { tripPlaceOptions } from "@/modules/trip/queries";
 import { collectiblesByPlaceIds } from "@/modules/souvenir/queries";
 import { getProgress, setProgress } from "@/modules/passport/queries";
 import { listMemories, addMemory } from "@/modules/passport/memories";
@@ -33,14 +34,22 @@ export default async function CollectPage({
   if (!canEdit) redirect(`/trip/${slug}/passport`);
 
   const days = trip.plan.days ?? [];
-  const placeIds = days.flatMap((d) => d.places.map((p) => p.id));
-  const [collectibles, progress, memories, activitiesByPlace] = await Promise.all([
+  // Everything the trip touches: what the planner scheduled, plus what the
+  // traveller chose but it could not fit. A full-day travel leg leaves its
+  // destination unscheduled, and a plan-only list meant someone who actually
+  // reached Spiti had no way to tick it.
+  const scheduledIds = days.flatMap((d) => d.places.map((p) => p.id));
+  const placeIds = [...new Set([...scheduledIds, ...(trip.placeIds ?? [])])];
+  const scheduled = new Set(scheduledIds);
+
+  const [collectibles, progress, memories, activitiesByPlace, options] = await Promise.all([
     collectiblesByPlaceIds(placeIds),
     getProgress(trip.id),
     listMemories(trip.id),
     activitiesByPlaceIds(placeIds),
+    tripPlaceOptions(placeIds),
   ]);
-  const allPlaces = days.flatMap((d) => d.places);
+  const allPlaces = options;
 
   // Only the activities the traveller planned, so this page mirrors the itinerary.
   const chosenIds = new Set(trip.activityIds ?? []);
@@ -56,18 +65,15 @@ export default async function CollectPage({
   );
   const photos = new Map(allPlaces.map((p, i) => [p.id, photoList[i]]));
 
-  // One section per city, in itinerary order.
+  // One section per city. Cities the itinerary visits come first, in its order;
+  // a city the planner could not fit still appears, so it can be ticked.
   const cities = new Map<string, typeof allPlaces>();
-  for (const day of days) {
-    const list = cities.get(day.cityName) ?? [];
-    for (const place of day.places) {
-      if (!list.some((p) => p.id === place.id)) list.push(place);
-    }
-    cities.set(day.cityName, list);
+  for (const day of days) if (day.places.length > 0) cities.set(day.cityName, []);
+  for (const place of allPlaces) {
+    const list = cities.get(place.cityName) ?? [];
+    if (!list.some((p) => p.id === place.id)) list.push(place);
+    cities.set(place.cityName, list);
   }
-
-  // A day spent entirely travelling has no places, leaving its city an empty
-  // heading with nothing to tick.
   for (const [name, list] of [...cities.entries()]) {
     if (list.length === 0) cities.delete(name);
   }
@@ -168,6 +174,14 @@ export default async function CollectPage({
                                   ? ` · ${(place.visitMinutes / 60).toFixed(1).replace(/\.0$/, "")}h`
                                   : ""}
                               </span>
+                              {/* Chosen but never scheduled — say so, or being
+                                  offered a place the itinerary never mentioned
+                                  reads as a bug. */}
+                              {!scheduled.has(place.id) && (
+                                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] uppercase tracking-wide text-neutral-600">
+                                  Not in your plan
+                                </span>
+                              )}
                             </span>
                             {place.summary && (
                               <span className="mt-0.5 block text-xs text-neutral-600">

@@ -6,7 +6,12 @@ import { getTripBySlug } from "@/modules/trip/queries";
 import { collectiblesByPlaceIds, type Collectible } from "@/modules/souvenir/queries";
 import { getProgress } from "@/modules/passport/queries";
 import { listMemories } from "@/modules/passport/memories";
-import { regionsForPlaces, placeLocations, regionsForCities } from "@/modules/trip/queries";
+import {
+  regionsForPlaces,
+  placeLocations,
+  regionsForCities,
+  tripPlaceOptions,
+} from "@/modules/trip/queries";
 import PassportActions from "@/components/PassportActions";
 import PassportBook, { type Leaf } from "@/components/PassportBook";
 import { pageStyleFor } from "@/lib/page-style";
@@ -36,24 +41,38 @@ export default async function PassportPage({
   if (!trip) notFound();
 
   const days = trip.plan.days ?? [];
-  const placeIds = days.flatMap((d) => d.places.map((p) => p.id));
+  // The book records where the traveller went, which is not only what the
+  // planner scheduled: a full-day travel leg leaves its destination unplanned,
+  // and someone who reached Spiti should see Spiti in their passport.
+  const placeIds = [
+    ...new Set([
+      ...days.flatMap((d) => d.places.map((p) => p.id)),
+      ...(trip.placeIds ?? []),
+    ]),
+  ];
   const session = await auth();
-  const [collectibles, progress, memories] = await Promise.all([
+  const [collectibles, progress, memories, options] = await Promise.all([
     collectiblesByPlaceIds(placeIds),
     getProgress(trip.id),
     listMemories(trip.id),
+    tripPlaceOptions(placeIds),
   ]);
 
-  // Collapse the day-by-day plan into one chapter per city.
+  // One chapter per city, in itinerary order where there is one.
   const chapters = new Map<string, CityChapter>();
   for (const day of days) {
-    const chapter = chapters.get(day.cityName) ?? {
-      cityName: day.cityName,
+    if (day.places.length === 0) continue;
+    if (!chapters.has(day.cityName)) {
+      chapters.set(day.cityName, { cityName: day.cityName, places: [], collectibles: [] });
+    }
+  }
+  for (const place of options) {
+    const chapter = chapters.get(place.cityName) ?? {
+      cityName: place.cityName,
       places: [],
       collectibles: [],
     };
-    for (const place of day.places) {
-      if (chapter.places.some((p) => p.id === place.id)) continue;
+    if (!chapter.places.some((p) => p.id === place.id)) {
       chapter.places.push({
         id: place.id,
         name: place.name,
@@ -62,11 +81,9 @@ export default async function PassportPage({
       });
       chapter.collectibles.push(...(collectibles.get(place.id) ?? []));
     }
-    chapters.set(day.cityName, chapter);
+    chapters.set(place.cityName, chapter);
   }
 
-  // A day spent entirely on the road leaves its city with no places. Keep the
-  // journey in the route map, but do not give it a blank page of its own.
   for (const [name, chapter] of [...chapters.entries()]) {
     if (chapter.places.length === 0) chapters.delete(name);
   }

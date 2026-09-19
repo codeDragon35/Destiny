@@ -15,6 +15,8 @@ export type SavedTrip = {
   userId: string | null;
   /** Activities the traveller chose, so the itinerary can name them. */
   activityIds: string[] | null;
+  /** Places the traveller chose, which is a superset of what the planner scheduled. */
+  placeIds: string[] | null;
   /** Regions the trip's places sit in, so refinements keep the same scope. */
   regionSlugs: string[] | null;
   startDate: string | null;
@@ -93,6 +95,7 @@ export async function getTripBySlug(slug: string): Promise<SavedTrip | null> {
       t.id, t.slug, t.days, t.interests, t.dietary, t.budget, t.plan,
       t.user_id AS "userId",
       t.activity_ids AS "activityIds",
+      t.place_ids AS "placeIds",
       (
         SELECT ARRAY_AGG(DISTINCT r.slug)
         FROM places p
@@ -171,6 +174,49 @@ export async function regionsForPlaces(placeIds: string[]) {
     if (row.regionName) map.set(row.placeId, row.regionName);
   }
   return map;
+}
+
+/**
+ * Every place the trip touches, whether or not the planner found a day for it,
+ * with the city and region it sits in.
+ *
+ * The collect page asks "what did you see?", and a traveller can only answer
+ * for places it lists. A full-day travel leg leaves its destination unscheduled,
+ * so a plan-only list silently dropped Spiti Valley from a Spiti trip — the one
+ * place the traveller went for.
+ */
+export async function tripPlaceOptions(placeIds: string[]) {
+  type Row = {
+    id: string;
+    name: string;
+    slug: string;
+    kind: string;
+    summary: string | null;
+    lat: number;
+    lng: number;
+    visitMinutes: number | null;
+    wikidataId: string | null;
+    cityName: string;
+    regionName: string | null;
+  };
+  if (placeIds.length === 0) return [] as Row[];
+
+  const rows = await db.execute<Row>(sql`
+    SELECT
+      p.id, p.name, p.slug, p.kind, p.summary,
+      ST_Y(p.location) AS lat,
+      ST_X(p.location) AS lng,
+      p.visit_minutes AS "visitMinutes",
+      p.wikidata_id AS "wikidataId",
+      c.name AS "cityName",
+      r.name AS "regionName"
+    FROM places p
+    JOIN cities c ON c.id = p.city_id
+    LEFT JOIN regions r ON r.id = c.region_id
+    WHERE p.id IN (${sql.join(placeIds.map((id) => sql`${id}::uuid`), sql`, `)})
+    ORDER BY c.name, p.name
+  `);
+  return [...rows];
 }
 
 /**
