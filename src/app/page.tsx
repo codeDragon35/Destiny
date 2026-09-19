@@ -10,7 +10,13 @@ export default async function OnboardingPage() {
   const countries = await listCountries();
   const available = countries
     .filter((c) => c.lat !== null && c.lng !== null)
-    .map((c) => ({ code: c.code, slug: c.slug, lat: c.lat!, lng: c.lng! }));
+    .map((c) => ({
+      code: c.code,
+      slug: c.slug,
+      name: c.name,
+      lat: c.lat!,
+      lng: c.lng!,
+    }));
 
   const placeCount = countries.reduce((n, c) => n + (c.placeCount ?? 0), 0);
 

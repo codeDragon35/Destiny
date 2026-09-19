@@ -9,14 +9,27 @@ type CountryFeature = {
   properties: { code: string; name: string };
 };
 
-export type GlobeCountry = { code: string; slug: string; lat: number; lng: number };
+export type GlobeCountry = {
+  code: string;
+  slug: string;
+  name: string;
+  lat: number;
+  lng: number;
+};
 
 const SPACE = "#E1EECC";
 const JADE = "#173F35";
 const MIDNIGHT = "#CCDBB2";
 const SOFT_GRAY = "#645C50";
 
-export default function Globe({ available }: { available: GlobeCountry[] }) {
+export default function Globe({
+  available,
+  onContextLost,
+}: {
+  available: GlobeCountry[];
+  /** Called when the GPU drops the context, so the caller can fall back. */
+  onContextLost?: () => void;
+}) {
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<GlobeMethods | null>(null);
@@ -53,6 +66,24 @@ export default function Globe({ available }: { available: GlobeCountry[] }) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  /**
+   * A context can be lost after a good start — a driver reset, the tab starved
+   * in the background, or the GPU process dying. Three.js does not recover on
+   * its own, leaving a frozen canvas; tell the shell so it can show the links.
+   */
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const canvas = el.querySelector("canvas");
+    if (!canvas) return;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      onContextLost?.();
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+    return () => canvas.removeEventListener("webglcontextlost", onLost);
+  }, [size.width, onContextLost]);
 
   // Open facing a country the user can actually explore, not the 0/0 default.
   const focusFirstCountry = useCallback(() => {

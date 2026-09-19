@@ -108,6 +108,13 @@ the server. That indirection is also what keeps Three.js out of the initial bund
 - The globe canvas is not keyboard-accessible, so the bottom nav carries a plain `<Link>` per country as an
   equivalent path. Keep it in step with what the globe offers.
 
+**WebGL is not guaranteed.** `GlobeShell` probes for a context before loading Three.js and, failing that,
+renders the same countries as plain links — GPU access is disabled by policy on plenty of machines, and in
+sandboxed or headless Chrome, which reports `Could not create a WebGL context, VENDOR = 0xffff` only after
+Three.js has already failed and left the panel blank. It also listens for `webglcontextlost` and falls back
+the same way, since a context can die after a good start and Three.js does not recover on its own. Test the
+fallback by launching Chrome with `--disable-gpu --disable-software-rasterizer`.
+
 Props that take a Three.js object must be real instances, not object literals — `globeMaterial` is disposed
 on unmount, so a plain `{ color, opacity }` crashes with `material.dispose is not a function` the moment you
 navigate away. Build it with `new MeshPhongMaterial(...)` in a `useMemo`. Resist `as never`/`as any` on these
