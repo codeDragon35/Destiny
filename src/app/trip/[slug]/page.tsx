@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Reveal from "@/components/Reveal";
-import { getTripBySlug, regionsForPlaces, tripPlaceOptions } from "@/modules/trip/queries";
+import { regionsForPlaces, tripPlaceOptions } from "@/modules/trip/queries";
+import { tripAccess } from "@/modules/trip/access";
+import TripSharing from "@/components/TripSharing";
+import { loadTripNotes } from "@/modules/trip/notes-data";
 import { collectiblesByPlaceIds } from "@/modules/souvenir/queries";
 import {
   eventsForPlaces,
@@ -17,6 +20,7 @@ import Hero from "@/components/Hero";
 import { eventTone } from "@/lib/event-tone";
 import { accentFor } from "@/lib/accent";
 import GuidePanel from "@/components/GuidePanel";
+import SaveOffline from "@/components/SaveOffline";
 import { guideView } from "@/modules/trip/guide";
 
 export const dynamic = "force-dynamic";
@@ -52,19 +56,24 @@ function hours(minutes: number) {
 
 export default async function TripPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const trip = await getTripBySlug(slug);
-  if (!trip) notFound();
+  const access = await tripAccess(slug);
+  if (!access) notFound();
+  const { trip, isOwner } = access;
 
   const days = trip.plan.days ?? [];
+  // AI notes, when written. Labelled as such wherever shown: they explain the
+  // plan and are never treated as verified data.
+  const narrative = trip.plan.narrative ?? null;
   const collectibles = await collectiblesByPlaceIds(
     days.flatMap((d) => d.places.map((p) => p.id)),
   );
   const collectibleCount = [...collectibles.values()].reduce((n, list) => n + list.length, 0);
 
   const placeIds = days.flatMap((d) => d.places.map((p) => p.id));
-  const [seasons, events] = await Promise.all([
+  const [seasons, events, tripNotes] = await Promise.all([
     seasonalityForPlaces(placeIds),
     eventsForPlaces(placeIds),
+    loadTripNotes(trip),
   ]);
 
   // Month of travel drives both the "bad timing" warnings and which events are catchable.
@@ -236,9 +245,36 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
           </p>
         )}
 
+        {tripNotes.overview.length > 0 && (
+          <div className="mt-10 max-w-2xl rounded-md border border-ink/[0.08] bg-cream px-5 py-4 shadow-sm">
+            <p className={`text-[11px] uppercase tracking-[0.16em] ${accent.text}`}>At a glance</p>
+            <ul className="mt-2 space-y-1.5 text-forest">
+              {tripNotes.overview.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {narrative?.overview && (
+          <div className="mt-10 max-w-2xl rounded-md border border-leaf-300 bg-leaf-100 px-5 py-4">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+              About this route · written by AI from your plan
+            </p>
+            <p className="mt-2 text-forest">{narrative.overview}</p>
+          </div>
+        )}
+
         <ol className="mt-14 space-y-5">
           {days.map((day, i) => {
             const minutes = day.places.reduce((n, p) => n + (p.visitMinutes ?? 120), 0);
+            const dayNote = narrative?.days.find((d) => d.day === day.day)?.note;
+            const factNotes = tripNotes.days.get(day.day) ?? [];
+            // A food tip belongs to the first day in each city, not every one.
+            const foodTip =
+              days.findIndex((d) => d.cityName === day.cityName) === i
+                ? narrative?.food.find((f) => f.cityName === day.cityName)?.tip
+                : undefined;
             return (
               <Reveal key={day.day} delay={i * 60}>
                 <li className="overflow-hidden rounded-2xl border border-ink/[0.08] bg-cream">
@@ -289,6 +325,29 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                       <span className="text-xs text-neutral-600">
                         ≈{day.returnLeg.km} km · {day.returnLeg.hours}h
                       </span>
+                    </div>
+                  )}
+
+                  {factNotes.length > 0 && (
+                    <ul className="space-y-1 border-b border-ink/[0.08] bg-surface/30 px-6 py-3 text-sm text-neutral-700">
+                      {factNotes.map((n) => (
+                        <li key={n} className="flex gap-2">
+                          <span aria-hidden className={accent.text}>•</span>
+                          <span>{n}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {(dayNote || foodTip) && (
+                    <div className="space-y-1 border-b border-ink/[0.08] bg-leaf-100/50 px-6 py-3 text-sm text-neutral-700">
+                      {dayNote && <p>{dayNote}</p>}
+                      {foodTip && (
+                        <p>
+                          <span className="text-leaf-700">To eat in {day.cityName}: </span>
+                          {foodTip}
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -409,6 +468,14 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
           >
             Create my passport
           </Link>
+          <SaveOffline
+            urls={[
+              `/trip/${trip.slug}`,
+              ...days.map((d) => `/trip/${trip.slug}/today?day=${d.day}`),
+              `/trip/${trip.slug}/guide`,
+              `/trip/${trip.slug}/passport`,
+            ]}
+          />
           <GuidePanel
             view={view}
             tripSlug={trip.slug}
@@ -424,6 +491,8 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             Plan a different trip →
           </Link>
         </div>
+
+        {isOwner && <TripSharing slug={trip.slug} tripId={trip.id} />}
       </div>
     </main>
   );

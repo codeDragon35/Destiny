@@ -83,6 +83,7 @@ export async function listTripsForUser(userId: string) {
     JOIN countries c ON c.id = t.country_id
     LEFT JOIN trip_progress pr ON pr.trip_id = t.id
     WHERE t.user_id = ${userId}
+       OR EXISTS (SELECT 1 FROM trip_members m WHERE m.trip_id = t.id AND m.user_id = ${userId})
     GROUP BY t.id, c.name, c.emoji
     ORDER BY t.created_at DESC
   `);
@@ -272,4 +273,13 @@ export async function placeLocations(placeIds: string[]) {
       { regionName: r.regionName, regionKind: r.regionKind, cityName: r.cityName },
     ]),
   );
+}
+
+/** Attaches AI-written notes to a saved plan without touching anything else in it. */
+export async function setTripNarrative(slug: string, narrative: unknown) {
+  await db.execute(sql`
+    UPDATE trips
+    SET plan = jsonb_set(plan, '{narrative}', ${JSON.stringify(narrative)}::jsonb, true)
+    WHERE slug = ${slug}
+  `);
 }

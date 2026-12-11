@@ -39,3 +39,18 @@ export async function cacheSet(key: string, value: string, ttlSeconds: number) {
     // Ignore: failing to cache is not an error.
   }
 }
+
+/**
+ * Increments a counter that expires `ttlSeconds` after it is first created.
+ * Null when Redis is unavailable, so callers can fall back.
+ */
+export async function cacheIncr(key: string, ttlSeconds: number): Promise<number | null> {
+  if (!client) return null;
+  try {
+    const results = await client.multi().incr(key).expire(key, ttlSeconds, "NX").exec();
+    const [error, count] = results?.[0] ?? [null, null];
+    return !error && typeof count === "number" ? count : null;
+  } catch {
+    return null;
+  }
+}

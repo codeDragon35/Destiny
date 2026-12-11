@@ -23,6 +23,7 @@ const italy: SeedCountry = {
       summary: "Layer upon layer of empire, still in daily use as a capital city.",
       lat: 41.9028,
       lng: 12.4964,
+      elevationM: 21,
       places: [
         {
           name: "Colosseum",
@@ -91,6 +92,7 @@ const italy: SeedCountry = {
       summary: "The Renaissance in one compact, walkable centre.",
       lat: 43.7696,
       lng: 11.2558,
+      elevationM: 50,
       places: [
         {
           name: "Uffizi Gallery",
@@ -137,6 +139,7 @@ const italy: SeedCountry = {
       summary: "A city built on 118 islands, with canals where the streets should be.",
       lat: 45.4408,
       lng: 12.3155,
+      elevationM: 2,
       places: [
         {
           name: "St Mark's Basilica",

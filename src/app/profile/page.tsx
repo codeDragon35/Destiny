@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { sql } from "drizzle-orm";
+import { db } from "@/db/client";
+import Avatar from "@/components/Avatar";
+import { storeImage } from "@/modules/media/storage";
+import { allow } from "@/modules/ratelimit";
 import Sidebar from "@/components/Sidebar";
 import Reveal from "@/components/Reveal";
 import { auth, signOut } from "@/auth";
@@ -17,6 +23,27 @@ export default async function ProfilePage() {
     passportSummary(session.user.id),
   ]);
 
+  async function setAvatar(formData: FormData) {
+    "use server";
+    const current = await auth();
+    if (!current?.user?.id) redirect("/signin?from=/profile");
+    if (!(await allow("upload"))) return;
+    const file = formData.get("avatar");
+    if (!(file instanceof File) || file.size === 0) return;
+    const name = await storeImage(file);
+    if (!name) return;
+    await db.execute(sql`UPDATE users SET image = ${`/api/uploads/${name}`} WHERE id = ${current.user.id}`);
+    revalidatePath("/", "layout");
+  }
+
+  async function removeAvatar() {
+    "use server";
+    const current = await auth();
+    if (!current?.user?.id) redirect("/signin?from=/profile");
+    await db.execute(sql`UPDATE users SET image = NULL WHERE id = ${current.user.id}`);
+    revalidatePath("/", "layout");
+  }
+
   const days = trips.reduce((n, t) => n + t.days, 0);
   const visited = trips.reduce((n, t) => n + t.visited, 0);
 
@@ -32,14 +59,44 @@ export default async function ProfilePage() {
       <Sidebar />
       <main className="min-w-0 flex-1 px-6 py-10 sm:px-10">
         <div className="flex flex-wrap items-center gap-5">
-          <span className="grid h-16 w-16 place-items-center rounded-full bg-forest font-display text-2xl text-cream">
-            {session.user.email?.slice(0, 2).toUpperCase()}
-          </span>
+          <Avatar
+            image={session.user.image}
+            email={session.user.email}
+            size={64}
+            className="bg-forest font-display text-cream"
+          />
           <div>
             <h1 className="font-display text-4xl text-forest">
               {session.user.email?.split("@")[0]}
             </h1>
             <p className="text-sm text-neutral-600">{session.user.email}</p>
+            <form action={setAvatar} className="mt-2 flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-full border border-ink/12 bg-cream px-3 py-1 text-xs text-forest transition hover:border-clay">
+                {session.user.image ? "Change photo" : "Add a photo"}
+                <input
+                  type="file"
+                  name="avatar"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  required
+                />
+              </label>
+              <button
+                type="submit"
+                className="rounded-full bg-forest px-3 py-1 text-xs text-cream transition hover:opacity-90"
+              >
+                Save
+              </button>
+              {session.user.image && (
+                <button
+                  formAction={removeAvatar}
+                  formNoValidate
+                  className="text-xs text-neutral-500 hover:text-clay"
+                >
+                  Remove
+                </button>
+              )}
+            </form>
           </div>
         </div>
 

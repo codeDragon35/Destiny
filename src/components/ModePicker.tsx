@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { Interest, TravelMode } from "@/modules/trip/planner";
 import { estimateModes, type ModeEstimate } from "@/app/country/[slug]/plan/mode-estimate";
 
@@ -20,15 +20,25 @@ const MODES: { value: TravelMode; label: string }[] = [
  * Estimates come from the planner itself, via a server action, so they cannot
  * drift from the itinerary that gets built.
  */
-export default function ModePicker({ countrySlug }: { countrySlug: string }) {
+export default function ModePicker({
+  countrySlug,
+  initialMode = null,
+}: {
+  countrySlug: string;
+  /** Pre-selected from the URL, e.g. when the trip was described in words. */
+  initialMode?: TravelMode | null;
+}) {
   const [estimates, setEstimates] = useState<ModeEstimate[]>([]);
   const [pending, startTransition] = useTransition();
-  const [selected, setSelected] = useState<TravelMode | null>(null);
+  const [selected, setSelected] = useState<TravelMode | null>(initialMode);
+  const root = useRef<HTMLFieldSetElement>(null);
 
   // Re-cost whenever the chosen places, origin or interests change. Reading the
   // form directly keeps this in step without lifting the whole form into state.
   useEffect(() => {
-    const form = document.querySelector("form");
+    // The enclosing form, not the page's first: the planner page carries more
+    // than one form, and reading the wrong one costs the wrong places.
+    const form = root.current?.closest("form");
     if (!form) return;
 
     let timer: number | undefined;
@@ -66,7 +76,7 @@ export default function ModePicker({ countrySlug }: { countrySlug: string }) {
   const fastest = known.length > 0 ? Math.min(...known) : null;
 
   return (
-    <fieldset className="mt-6">
+    <fieldset ref={root} className="mt-6">
       <legend className="text-xs text-neutral-600">How are you travelling?</legend>
       <p className="mt-1 text-[11px] text-neutral-500">
         It changes the plan — the days below are what this trip needs each way.
@@ -85,6 +95,7 @@ export default function ModePicker({ countrySlug }: { countrySlug: string }) {
                 name="mode"
                 value={m.value}
                 className="sr-only"
+                defaultChecked={m.value === initialMode}
                 onChange={() => setSelected(m.value)}
               />
               {m.label}

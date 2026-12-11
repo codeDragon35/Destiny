@@ -10,6 +10,8 @@ import {
 import { getPhoto } from "@/modules/media/wikimedia";
 import { regionFeaturesFor } from "@/modules/destination/region-geo";
 import RegionPicker from "@/components/RegionPicker";
+import PracticalInfo from "@/components/PracticalInfo";
+import { practicalInfoFor } from "@/lib/practical";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +100,14 @@ export default async function CountryPage({ params }: { params: Promise<{ slug: 
           </div>
         )}
 
+        {practicalInfoFor(country.code) && (
+          <PracticalInfo
+            info={practicalInfoFor(country.code)!}
+            countryName={country.name}
+            accentText={accent.text}
+            accentRule={accent.rule}
+          />
+        )}
       </section>
     </main>
   );

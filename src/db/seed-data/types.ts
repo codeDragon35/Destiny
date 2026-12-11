@@ -63,6 +63,11 @@ export type SeedCity = {
   summary: string;
   lat: number;
   lng: number;
+  /**
+   * Metres above sea level, from Wikidata P2044. The planner treats a city at
+   * 1,000m or more as hill country when costing roads; omit when unknown.
+   */
+  elevationM?: number;
   places: SeedPlace[];
 };
 

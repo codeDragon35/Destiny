@@ -22,6 +22,7 @@ const japan: SeedCountry = {
       summary: "Thirteen million people, endless neighbourhoods, and shrines between the towers.",
       lat: 35.6762,
       lng: 139.6503,
+      elevationM: 6,
       places: [
         {
           name: "Sensō-ji",

@@ -4,22 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-The Destination slice is implemented and running: a 3D globe home page → country explore → city places,
-backed by PostgreSQL + PostGIS and seeded with China (Beijing, Xi'an, Zhangjiajie). Everything else described
-below — AI planning, passport, media, souvenirs — is still target architecture, not built yet.
+Discover → plan → experience → remember is built end to end on PostgreSQL + PostGIS, seeded with four
+countries: India (all 36 states and union territories, 129 cities, ~445 places), China, Japan and Italy.
+Optional AI (Claude) reads free-text trip descriptions and writes itinerary notes; everything works without it.
 
 ## What is not built
 
 The product concept below describes the target, not the current state. Notably absent:
 
-- **No AI.** There is no LLM, orchestrator or tool layer. `planTrip` is deterministic and only groups seeded
-  places into days — it does not suggest lodging, restaurants or inter-city transport, and the dietary and
-  budget preferences are captured but unused.
-- **Preferences are checkboxes**, not the free-form text the concept describes.
+- **AI is narrow on purpose.** It interprets a description into planner settings and narrates a finished
+  plan; it never chooses places, lodging or restaurants. No agent orchestrator or tool layer yet.
+- **No lodging or restaurant data**, so dietary needs reach only the AI's dish suggestions.
 - **Memories accept photos and notes only** — no video, no tickets.
-- **The passport is digital only** — no PDF, no print ordering.
-- **No tests.** The day-packing rules, `monthInRange` wraparound and trip access control are all untested.
-- No background jobs, PWA/offline, Sentry/OpenTelemetry, or rate limiting.
+- **The passport is digital only** — no print ordering, no photo competition (both blocked on decisions
+  below), and no passport-without-itinerary flow.
+- **No fares.** Train fares are computable (`docs/fares-and-expansion.md`) but the per-km rates are unverified.
+- **Travel mode is trip-wide**, not per leg, and there are no seasonal road closures.
+- No background job queue (AI notes run in `after()`), no Sentry/OpenTelemetry.
 
 ## Commands
 
@@ -31,6 +32,7 @@ npm run db:seed      # load China seed data; idempotent, re-runnable
 npm run dev          # Next.js dev server on :3000
 npm run typecheck    # tsc --noEmit
 npm run lint
+npm test             # vitest: planner, months, access, prefill, expenses, AI output validation, etc.
 ```
 
 `docker compose --profile app up` additionally builds and runs the app itself; plain `docker compose up`
@@ -49,6 +51,82 @@ Standalone scripts (`npx tsx`) must call `await sql.end()`, or each run leaks it
 
 Host ports are **5433** (Postgres) and **6380** (Redis), not the defaults — this machine already runs a
 local Postgres on 5432. `DATABASE_URL` overrides the default connection string; see `.env.example`.
+
+**`db:seed` upserts; it never deletes a country.** It used to delete and re-insert each country, and the
+cascade wiped every trip, memory, expense and co-traveller. It now upserts on the natural slugs so ids are
+stable, prunes rows that left the seed files, and clears a cached photo only when the Wikidata id changes.
+Keep it that way — plans store place ids.
+
+**Migrations 0003–0014 were hand-written without snapshots.** `0015_schema_baseline` carries a full
+snapshot (its SQL is a no-op), so `db:generate` now diffs correctly. `drizzle.config.ts` includes
+`auth-schema.ts`; every table, including `events` and `memories`, is defined in `src/db/schema.ts`.
+
+## Environment
+
+| Variable | Effect when unset |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | AI features hidden; the rules-based planner works alone |
+| `REDIS_URL` | Cache misses; rate limits count per process instead of globally |
+| `ADMIN_EMAILS` | Comma-separated moderators for `/admin/candidates`; unset means nobody |
+| `AUTH_TRUST_HOST` / `AUTH_URL` | `next start` refuses sign-in with `UntrustedHost` (Vercel sets this itself) |
+
+## Describing a trip and itinerary notes — free, no AI
+
+**"Tell us about your trip"** is read by plain rules (`src/modules/trip/describe.ts`): day counts ("ten
+quiet days", "a fortnight", "5 nights" = 6 days), rupee budgets (needs ₹/Rs/lakh/k so "10 days" is never
+money), months ("in March" = next March; "may" only after in/during/…), one travel mode (several → ask),
+diets ("non-veg" is not vegetarian), interest keywords, the origin only after a cue ("from Delhi"), and a
+region from named states or cities. It feeds the same validator and URL prefill the AI path uses. City
+names that are ordinary words (Puri, Mon) only match when capitalised.
+
+**Itinerary notes** (`notes.ts`, loaded by `notes-data.ts` for both the itinerary and the day view) come only
+from stored data: altitude on the first day above 2,500 m with the climb from the previous stop, mountain
+road advice, mornings lost to travel, full and light days, the journey home, and an "At a glance" overview
+(route, road days, highest stop, off-season count, catchable events, collectibles). They never restate the
+per-place "Better in" and ✦ lines, and say nothing where data is missing.
+
+## AI (`src/modules/ai/`) — off unless `ANTHROPIC_API_KEY` is set
+
+Claude (`claude-opus-5-5`, structured outputs via Zod, server-side refusal fallback) does two jobs:
+`interpretTrip` turns "ten quiet days from Delhi, vegetarian, ₹1 lakh" into planner settings, and
+`narrateItinerary` writes an overview, a note per day and a dish per city after a trip is saved.
+
+- **The model proposes, the app decides.** Every output goes through `validate.ts`: origins must be seeded
+  cities, regions must exist, day notes must match plan days. Interpretation lands in the URL prefill
+  (`modules/trip/prefill.ts`), which the same validator guards for the guide's chips.
+- **AI never changes the plan.** Notes are stored at `trips.plan.narrative`, shown labelled as AI-written,
+  and forbidden from naming restaurants, hotels or prices — the app cannot verify those.
+- Interpretation is rate-limited (`aiInterpret`, 10/hour/caller): each call costs money.
+
+## Offline (`public/sw.js`)
+
+Registered in production builds only (in dev it would serve stale chunks). Trip pages are network-first and
+cached; static assets, photos and map outlines are cache-first; RSC payloads are never cached. "Save for
+offline" on a trip pre-fetches every day view and the photos they reference. Test offline by stopping the
+server — Puppeteer's `setOfflineMode` does not reliably cut off the worker's own fetches.
+
+## Spending, weather and practical info
+
+- **Spending is logged, never estimated.** `expenses` holds what the traveller entered on the today view;
+  the guide's budget split is labelled a rule of thumb and follows the travel mode (no "flights" on a
+  motorbike trip).
+- **Weather** comes from Open-Meteo (no key; only coordinates leave the server), cached an hour.
+- **Before you go** (`src/lib/practical.ts`) holds stable facts only — currency, emergency numbers, plugs,
+  side of the road. Visa rules depend on nationality and change, so it links the official source instead.
+
+## Co-travellers and reported places
+
+- **Sharing**: the owner creates an invite link (`trips.invite_token`); a signed-in person who presses
+  "Join" becomes a `trip_members` row and can edit. Joining is a POST, never a side effect of opening the
+  link. Rotating the token revokes old links. `canEditTrip(owner, viewer, isMember)` is the single rule.
+- **Reported places** (`place_candidates`) implement "Places we do not have" below: private to the
+  reporter, clustered by distance for moderators, and "promote" only records a decision — seeding with a
+  verified QID is still manual.
+
+## Uploads
+
+`storeImage` checks the file's magic bytes against its declared type, and `/api/uploads` sends `nosniff`
+plus a sandboxing CSP. Avatars are `users.image` pointing at an upload; `Avatar` refuses any other URL.
 
 ## Geospatial conventions
 
@@ -376,11 +454,9 @@ resolution described above, and would be the app's first paid surface.
 Both ideas depend on **user avatars** below — a competition with two-letter initials as its leaderboard is
 not much of a prize.
 
-## Planned: user avatars
+## User avatars
 
-Travellers should have an avatar rather than the two-letter initials currently shown in the sidebar and on
-the profile. Uploads already work (`src/modules/media/storage.ts`, `/api/uploads/[name]`), so this is mostly
-a `users.image` column — which Auth.js already defines — plus an upload control on the profile page.
+Built: upload on the profile page, shown in the sidebar, the mobile bottom bar and the co-traveller list.
 
 ## No page should feel flat
 
@@ -479,6 +555,12 @@ come from the planner itself so they cannot drift from the itinerary it produces
 
 Three terrain rules, each the fix for a specific wrong answer:
 
+- **Hill country is elevation, not latitude.** A city at ≥1,000m (`cities.elevation_m`, from Wikidata
+  P2044) is in the hills. The old rule — north of 30° — was only ever true of the Himalaya: it made
+  Rome→Florence a 13-hour mountain drive and missed Darjeeling, Gangtok and Munnar. Unknown elevation
+  counts as plains.
+- **Train speed is per country** (`travelProfileFor`): Shinkansen, Chinese HSR and Frecciarossa are not
+  Indian Railways.
 - **Mountainous means *both* ends in the hills.** Testing either end made Mumbai→Dharamshala a 2,500km
   Himalayan drive — 91 hours across nine days — when it is a flight and a morning in a taxi.
 - **A leg with one end high in the mountains runs slowly whichever way it is travelled.** Only slowing the

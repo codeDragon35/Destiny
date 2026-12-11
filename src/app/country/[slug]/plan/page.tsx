@@ -1,7 +1,13 @@
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import Sidebar from "@/components/Sidebar";
+import { prefillFromSearchParams, prefillToQuery } from "@/modules/trip/prefill";
+import { aiEnabled } from "@/modules/ai/client";
+import { interpretTrip } from "@/modules/ai/interpret";
+import { narrateItinerary } from "@/modules/ai/narrate";
+import { allow } from "@/modules/ratelimit";
 import ModePicker from "@/components/ModePicker";
 import {
   getCountryBySlug,
@@ -10,14 +16,18 @@ import {
   listPlacesForCity,
   activitiesByPlaceIds,
   listOriginChoices,
+  listRegionsForCountry,
+  listCityRegions,
 } from "@/modules/destination/queries";
+import { describeTrip as readDescription } from "@/modules/trip/describe";
 import {
   planTrip,
   daysNeededFor,
+  travelProfileFor,
   type Interest,
   type TravelMode,
 } from "@/modules/trip/planner";
-import { saveTrip } from "@/modules/trip/queries";
+import { saveTrip, setTripNarrative } from "@/modules/trip/queries";
 import { auth } from "@/auth";
 import { accentFor } from "@/lib/accent";
 
@@ -35,10 +45,22 @@ export default async function PlanPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ city?: string; region?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
-  const { city: cityFilter, region: regionFilter } = await searchParams;
+  const query = await searchParams;
+  const cityFilter = typeof query.city === "string" ? query.city : undefined;
+  const regionFilter = typeof query.region === "string" ? query.region : undefined;
+  // Pre-fill from the URL: the guide's "make it slower" chips and the
+  // free-text interpreter both arrive this way. Validated before use.
+  const prefill = prefillFromSearchParams(query);
+  // What the interpreter understood, echoed back so the traveller can correct it.
+  const understood = typeof query.understood === "string" ? query.understood.slice(0, 400) : null;
+  const notice = typeof query.notice === "string" ? query.notice : null;
+  const describedText = typeof query.described === "string" ? query.described.slice(0, 2000) : "";
+  // Always offered: the rules-based reader costs nothing. AI, when a key is
+  // set, is only a more forgiving reader of the same text.
+  const usesAi = aiEnabled();
   const country = await getCountryBySlug(slug);
   if (!country) notFound();
 
@@ -76,10 +98,45 @@ export default async function PlanPage({
     byRegion.set(key, region);
   }
 
+  async function describeTrip(formData: FormData) {
+    "use server";
+    const target = await getCountryBySlug(slug);
+    if (!target) notFound();
+    const text = String(formData.get("description") ?? "").trim().slice(0, 2000);
+    if (!text) redirect(`/country/${slug}/plan`);
+
+    const [origins, regions, cityRegions] = await Promise.all([
+      listOriginChoices(target.id),
+      listRegionsForCountry(target.id),
+      listCityRegions(target.id),
+    ]);
+    const context = {
+      originNames: origins.map((o) => o.name),
+      regions: regions.map((r) => ({ slug: r.slug, name: r.name })),
+      cities: cityRegions,
+      today: new Date().toISOString().slice(0, 10),
+    };
+
+    // AI only when a key is configured, and rate-limited since each call costs
+    // money; otherwise — or if it fails — the free rules-based reader.
+    let result = null;
+    if (aiEnabled() && (await allow("aiInterpret"))) {
+      result = await interpretTrip(text, { countryName: target.name, ...context });
+    }
+    result ??= readDescription(text, context);
+
+    const params = new URLSearchParams(prefillToQuery(result!.prefill));
+    if (result!.regionSlug) params.set("region", result!.regionSlug);
+    if (result!.understood) params.set("understood", result!.understood);
+    params.set("described", text);
+    redirect(`/country/${slug}/plan?${params}#details`);
+  }
+
   async function createTrip(formData: FormData) {
     "use server";
     const target = await getCountryBySlug(slug);
     if (!target) notFound();
+    if (!(await allow("planTrip"))) redirect(`/country/${slug}/plan?notice=busy`);
 
     const days = Math.min(30, Math.max(1, Number(formData.get("days")) || 5));
     const picked = INTERESTS.map((i) => i.value).filter((v) => formData.get(v) === "on");
@@ -99,7 +156,12 @@ export default async function PlanPage({
       (c) => c.name.toLowerCase() === originName.toLowerCase(),
     );
     const origin = originCity
-      ? { name: originCity.name, lat: originCity.lat, lng: originCity.lng }
+      ? {
+          name: originCity.name,
+          lat: originCity.lat,
+          lng: originCity.lng,
+          elevationM: originCity.elevationM,
+        }
       : null;
 
     const modeRaw = formData.get("mode") as string;
@@ -117,6 +179,7 @@ export default async function PlanPage({
         // Coordinates so the planner can charge travel time between cities.
         lat: c.lat,
         lng: c.lng,
+        elevationM: c.elevationM,
         places: await listPlacesForCity(c.id),
       })),
     );
@@ -149,7 +212,15 @@ export default async function PlanPage({
       }));
     }
 
-    const input = { days, interests, placesByCity, origin, mode };
+    const input = {
+      days,
+      interests,
+      placesByCity,
+      origin,
+      mode,
+      // Country speeds: fast rail in Japan or Italy is not Indian Railways.
+      profile: travelProfileFor(target.code),
+    };
     const plan = planTrip(input);
     // Worked out once, at save time: how many days this actually needs, so the
     // itinerary can advise rather than just report a shortfall.
@@ -171,6 +242,21 @@ export default async function PlanPage({
       placeIds: chosenPlaces,
       activityIds: chosenActivityIds,
     });
+
+    // Notes are written after the response, so the itinerary appears at once
+    // and the explanation joins it when ready. The plan never waits on AI.
+    if (aiEnabled()) {
+      after(async () => {
+        const narrative = await narrateItinerary({
+          countryName: target.name,
+          days: plan.days,
+          interests,
+          dietary,
+          startDate,
+        });
+        if (narrative) await setTripNarrative(tripSlug, narrative);
+      });
+    }
 
     redirect(`/trip/${tripSlug}`);
   }
@@ -194,6 +280,48 @@ export default async function PlanPage({
           Tick the places you actually want. Leave everything unticked and we&apos;ll choose for
           you across {scopeName ?? `the whole of ${country.name}`}.
         </p>
+
+        {notice && (
+          <p role="status" className="mt-4 max-w-xl rounded-md border border-clay/25 bg-accent-100 px-4 py-3 text-sm text-forest">
+            {notice === "busy"
+              ? "You've done that a lot in the last hour — give it a little while, or fill in the form below."
+              : "We couldn't read that just now. Fill in the details below instead."}
+          </p>
+        )}
+
+          <form action={describeTrip} className="mt-6 max-w-2xl rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
+            <label htmlFor="description" className="font-display text-lg text-forest">
+              Tell us about your trip
+            </label>
+            <p className="mt-1 text-xs text-neutral-600">
+              In your own words — we&apos;ll fill in the form below for you to check.
+            </p>
+            <textarea
+              id="description"
+              name="description"
+              rows={3}
+              maxLength={2000}
+              defaultValue={describedText}
+              placeholder="Ten quiet days in the mountains from Delhi, vegetarian, about ₹1 lakh, going by train in March."
+              className="mt-3 w-full rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
+            />
+            <button
+              type="submit"
+              className="mt-3 rounded-md bg-forest px-5 py-2 font-display text-sm text-cream transition hover:opacity-90"
+            >
+              Fill in the form
+            </button>
+          </form>
+
+        {understood && (
+          <p role="status" className="mt-4 max-w-2xl rounded-md border border-leaf-300 bg-leaf-100 px-4 py-3 text-sm text-forest">
+            <span className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+              {usesAi ? "What we understood (AI)" : "What we read"}
+            </span>
+            <br />
+            {understood} Check the details below before building.
+          </p>
+        )}
 
         {scopeName && (
           <Link
@@ -288,7 +416,7 @@ export default async function PlanPage({
             ))}
           </div>
 
-          <section className="mt-8 rounded-md border border-ink/[0.08] bg-cream p-6 shadow-sm">
+          <section id="details" className="mt-8 scroll-mt-8 rounded-md border border-ink/[0.08] bg-cream p-6 shadow-sm">
             <h2 className="font-display text-2xl text-forest">How do you travel?</h2>
 
             <div className="mt-5 flex flex-wrap gap-6">
@@ -302,7 +430,7 @@ export default async function PlanPage({
                   type="number"
                   min={1}
                   max={30}
-                  defaultValue={5}
+                  defaultValue={prefill.days ?? 5}
                   className="mt-1.5 w-28 rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none focus:border-clay"
                 />
               </div>
@@ -319,6 +447,7 @@ export default async function PlanPage({
                   name="origin"
                   list="origin-cities"
                   required
+                  defaultValue={prefill.origin ?? undefined}
                   placeholder="Delhi"
                   autoComplete="off"
                   className="mt-1.5 w-44 rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
@@ -341,6 +470,7 @@ export default async function PlanPage({
                   id="startDate"
                   name="startDate"
                   type="date"
+                  defaultValue={prefill.startDate ?? undefined}
                   className="mt-1.5 rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none focus:border-clay"
                 />
               </div>
@@ -354,13 +484,14 @@ export default async function PlanPage({
                   name="budget"
                   type="number"
                   min={0}
+                  defaultValue={prefill.budget ?? undefined}
                   placeholder="100000"
                   className="mt-1.5 w-40 rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
                 />
               </div>
             </div>
 
-            <ModePicker countrySlug={country.slug} />
+            <ModePicker countrySlug={country.slug} initialMode={prefill.mode} />
 
             <fieldset className="mt-6">
               <legend className="text-xs text-neutral-600">What do you enjoy?</legend>
@@ -370,7 +501,12 @@ export default async function PlanPage({
                     key={i.value}
                     className="cursor-pointer rounded-full border border-ink/12 bg-paper px-4 py-1.5 text-sm text-neutral-700 transition hover:border-clay has-[:checked]:border-clay has-[:checked]:bg-accent-100 has-[:checked]:text-forest"
                   >
-                    <input type="checkbox" name={i.value} className="sr-only" />
+                    <input
+                      type="checkbox"
+                      name={i.value}
+                      defaultChecked={prefill.interests.includes(i.value)}
+                      className="sr-only"
+                    />
                     {i.label}
                   </label>
                 ))}
@@ -384,6 +520,7 @@ export default async function PlanPage({
               <input
                 id="dietary"
                 name="dietary"
+                defaultValue={prefill.dietary ?? undefined}
                 placeholder="Vegetarian, halal, gluten-free…"
                 className="mt-1.5 w-full max-w-md rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
               />

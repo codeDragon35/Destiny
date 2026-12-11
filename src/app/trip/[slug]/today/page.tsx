@@ -1,9 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { allow } from "@/modules/ratelimit";
+import { forecastFor } from "@/modules/weather";
+import { loadTripNotes } from "@/modules/trip/notes-data";
+import { dateOfTripDay } from "@/modules/weather/forecast";
 import Sidebar from "@/components/Sidebar";
 import Reveal from "@/components/Reveal";
-import { getTripBySlug } from "@/modules/trip/queries";
-import { currentDayNumber, scheduleFor, spendSoFar } from "@/modules/trip/today";
+import { tripAccess } from "@/modules/trip/access";
+import { currentDayNumber, scheduleFor } from "@/modules/trip/today";
+import { addExpense, deleteExpense, listExpenses } from "@/modules/trip/expenses";
+import {
+  EXPENSE_CATEGORIES,
+  categoryLabel,
+  parseExpense,
+  summariseExpenses,
+} from "@/modules/trip/expense-rules";
 import { collectiblesByPlaceIds } from "@/modules/souvenir/queries";
 import { listMemories } from "@/modules/passport/memories";
 import { getPhoto } from "@/modules/media/wikimedia";
@@ -23,8 +35,9 @@ export default async function TodayPage({
   const { slug } = await params;
   const { day: dayParam } = await searchParams;
 
-  const trip = await getTripBySlug(slug);
-  if (!trip) notFound();
+  const access = await tripAccess(slug);
+  if (!access) notFound();
+  const { trip, canEdit } = access;
 
   const days = trip.plan.days ?? [];
   // Before or after the trip there is no "today", so fall back to day one and
@@ -44,15 +57,60 @@ export default async function TodayPage({
   const accent = accentFor(country?.motif);
   const schedule = scheduleFor(day);
 
-  const [photos, collectibles, memories] = await Promise.all([
+  // Weather for where the day is spent, when the date is within forecast range.
+  const where = day.places[0];
+  const isoDate = dateOfTripDay(trip.startDate, dayNumber);
+  const forecastPromise =
+    where && isoDate ? forecastFor(where.lat, where.lng).catch(() => null) : Promise.resolve(null);
+
+  const [photos, collectibles, memories, expenses, forecasts, tripNotes] = await Promise.all([
     Promise.all(
       day.places.map((p) => getPhoto("places", p.id, p.name, p.wikidataId).catch(() => null)),
     ),
     collectiblesByPlaceIds(day.places.map((p) => p.id)),
     listMemories(trip.id),
+    listExpenses(trip.id),
+    forecastPromise,
+    loadTripNotes(trip),
   ]);
+  const todaysNotes = tripNotes.days.get(dayNumber) ?? [];
+  const weather = forecasts?.find((f) => f.date === isoDate) ?? null;
 
-  const spent = spendSoFar(trip.budget, dayNumber, days.length);
+  // Real spending, logged by the traveller — not the budget scaled by days elapsed.
+  const spending = summariseExpenses(expenses);
+  const todaysExpenses = expenses.filter((e) => e.dayNumber === dayNumber);
+
+  async function logExpense(formData: FormData) {
+    "use server";
+    const target = await tripAccess(slug);
+    if (!target) notFound();
+    // Re-check on write: the page render is not a security boundary.
+    if (!target.canEdit) return;
+    if (!(await allow("write"))) return;
+    const input = parseExpense(
+      {
+        category: formData.get("category"),
+        amount: formData.get("amount"),
+        note: formData.get("note"),
+        day: formData.get("day"),
+      },
+      target.trip.plan.days?.length ?? 0,
+    );
+    if (!input) return;
+    await addExpense(target.trip.id, target.userId, input);
+    revalidatePath(`/trip/${slug}/today`);
+  }
+
+  async function removeExpense(formData: FormData) {
+    "use server";
+    const target = await tripAccess(slug);
+    if (!target || !target.canEdit) return;
+    if (!(await allow("write"))) return;
+    const id = String(formData.get("id") ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+    await deleteExpense(target.trip.id, id);
+    revalidatePath(`/trip/${slug}/today`);
+  }
   const todaysMemories = memories.filter(
     (m) => m.dayNumber === null || m.dayNumber === dayNumber,
   );
@@ -106,6 +164,16 @@ export default async function TodayPage({
 
         <div className="grid gap-8 px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section>
+            {todaysNotes.length > 0 && (
+              <ul className="mb-4 space-y-1.5 rounded-md border border-ink/[0.08] bg-cream px-5 py-4 text-sm text-neutral-700 shadow-sm">
+                {todaysNotes.map((n) => (
+                  <li key={n} className="flex gap-2">
+                    <span aria-hidden className="text-clay">•</span>
+                    <span>{n}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <ol className="space-y-3">
               {schedule.map(({ place, time }, i) => {
                 const items = collectibles.get(place.id) ?? [];
@@ -168,7 +236,7 @@ export default async function TodayPage({
                               Navigate
                             </a>
                             <Link
-                              href={`/trip/${trip.slug}/memory?day=${dayNumber}&place=${place.id}`}
+                              href={`/trip/${trip.slug}/collect?day=${dayNumber}&place=${place.id}#memories`}
                               className="rounded-full px-4 py-1.5 text-xs text-cream transition hover:opacity-90"
                               style={{ backgroundColor: accent.hex }}
                             >
@@ -201,28 +269,145 @@ export default async function TodayPage({
           </section>
 
           <aside className="space-y-4">
-            {spent !== null && (
+            {weather && (
               <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
                 <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
-                  Spent so far
+                  Weather · {day.cityName}
                 </p>
                 <p className="mt-2 font-display text-2xl text-forest">
-                  ₹{spent.toLocaleString("en-IN")}
+                  {weather.max}° <span className="text-base text-neutral-500">/ {weather.min}°</span>
                 </p>
-                <p className="text-xs text-neutral-600">
-                  of ₹{trip.budget!.toLocaleString("en-IN")}
+                <p className="text-sm text-neutral-700">
+                  {weather.label}
+                  {weather.rainChance !== null && weather.rainChance > 0
+                    ? ` · ${weather.rainChance}% chance of rain`
+                    : ""}
                 </p>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface">
-                  <div
-                    className="h-full rounded-full bg-clay"
-                    style={{ width: `${Math.min(100, (spent / trip.budget!) * 100)}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-[11px] text-neutral-500">
-                  Indicative, not booked prices.
-                </p>
+                {weather.warning && (
+                  <p className="mt-2 rounded-sm bg-accent-100 px-3 py-2 text-xs text-forest">
+                    {weather.warning}
+                  </p>
+                )}
+                <p className="mt-2 text-[11px] text-neutral-500">Forecast from Open-Meteo.</p>
               </div>
             )}
+
+            <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
+              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+                Spent so far
+              </p>
+              <p className="mt-2 font-display text-2xl text-forest">
+                ₹{spending.total.toLocaleString("en-IN")}
+              </p>
+              {trip.budget ? (
+                <>
+                  <p className="text-xs text-neutral-600">
+                    of ₹{trip.budget.toLocaleString("en-IN")}
+                    {spending.total > trip.budget ? " — over budget" : ""}
+                  </p>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface">
+                    <div
+                      className={`h-full rounded-full ${
+                        spending.total > trip.budget ? "bg-accent-600" : "bg-clay"
+                      }`}
+                      style={{ width: `${Math.min(100, (spending.total / trip.budget) * 100)}%` }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-neutral-600">No budget set for this trip.</p>
+              )}
+
+              {spending.categories.length > 0 && (
+                <ul className="mt-4 space-y-1 text-xs">
+                  {spending.categories.map((c) => (
+                    <li key={c.category} className="flex justify-between">
+                      <span className="text-neutral-600">{c.label}</span>
+                      <span className="text-forest">₹{c.amount.toLocaleString("en-IN")}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {todaysExpenses.length > 0 && (
+                <div className="mt-4 border-t border-ink/[0.06] pt-3">
+                  <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+                    Day {dayNumber}
+                  </p>
+                  <ul className="mt-2 space-y-1.5 text-sm">
+                    {todaysExpenses.map((e) => (
+                      <li key={e.id} className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate text-neutral-700">
+                          {e.note ?? categoryLabel(e.category)}
+                        </span>
+                        <span className="text-forest">₹{e.amount.toLocaleString("en-IN")}</span>
+                        {canEdit && (
+                          <form action={removeExpense}>
+                            <input type="hidden" name="id" value={e.id} />
+                            <button
+                              type="submit"
+                              aria-label={`Remove ${e.note ?? categoryLabel(e.category)}`}
+                              className="px-1 text-neutral-500 hover:text-clay"
+                            >
+                              ×
+                            </button>
+                          </form>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {canEdit && (
+                <form action={logExpense} className="mt-4 space-y-2 border-t border-ink/[0.06] pt-4">
+                  <input type="hidden" name="day" value={dayNumber} />
+                  <div className="flex gap-2">
+                    <label className="sr-only" htmlFor="expense-category">
+                      Category
+                    </label>
+                    <select
+                      id="expense-category"
+                      name="category"
+                      className="min-w-0 flex-1 rounded-md border border-ink/12 bg-surface px-2 py-2 text-sm text-forest"
+                    >
+                      {EXPENSE_CATEGORIES.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="sr-only" htmlFor="expense-amount">
+                      Amount in rupees
+                    </label>
+                    <input
+                      id="expense-amount"
+                      name="amount"
+                      inputMode="numeric"
+                      required
+                      placeholder="₹"
+                      className="w-24 rounded-md border border-ink/12 bg-surface px-2 py-2 text-sm text-forest"
+                    />
+                  </div>
+                  <label className="sr-only" htmlFor="expense-note">
+                    What was it?
+                  </label>
+                  <input
+                    id="expense-note"
+                    name="note"
+                    maxLength={200}
+                    placeholder="What was it? (optional)"
+                    className="w-full rounded-md border border-ink/12 bg-surface px-2 py-2 text-sm text-forest"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full rounded-md bg-forest px-4 py-2 font-display text-sm text-cream transition hover:opacity-90"
+                  >
+                    Log spending
+                  </button>
+                </form>
+              )}
+            </div>
 
             <div className="rounded-md border border-leaf-300 bg-leaf-100 p-5">
               <p className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
@@ -255,7 +440,7 @@ export default async function TodayPage({
                 </div>
               )}
               <Link
-                href={`/trip/${trip.slug}/memory?day=${dayNumber}`}
+                href={`/trip/${trip.slug}/collect?day=${dayNumber}#memories`}
                 className="mt-4 inline-block rounded-md bg-clay px-5 py-2 font-display text-sm text-cream transition hover:bg-accent-600"
               >
                 Add a memory

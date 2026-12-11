@@ -10,6 +10,11 @@ import { storeImage } from "@/modules/media/storage";
 import { getPhoto } from "@/modules/media/wikimedia";
 import { activitiesByPlaceIds } from "@/modules/destination/queries";
 import { revalidatePath } from "next/cache";
+import { allow } from "@/modules/ratelimit";
+import LocationField from "@/components/LocationField";
+import { parseCandidate } from "@/modules/candidates/rules";
+import { addCandidate, listCandidatesForTrip } from "@/modules/candidates/queries";
+import { getCountryBySlug } from "@/modules/destination/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +28,18 @@ const KIND_LABEL: Record<string, string> = {
 
 export default async function CollectPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  /** Set by the today view's "Add memory", so the form opens on that place and day. */
+  searchParams: Promise<{ place?: string; day?: string }>;
 }) {
   const { slug } = await params;
+  const { place: presetPlace, day: presetDay } = await searchParams;
   const access = await tripAccess(slug);
   if (!access) notFound();
   const { trip, canEdit } = access;
+  const myReports = access.userId ? await listCandidatesForTrip(trip.id, access.userId) : [];
   // Someone else's trip is readable, never editable.
   if (!canEdit) redirect(`/trip/${slug}/passport`);
 
@@ -86,6 +96,7 @@ export default async function CollectPage({
     if (!target) notFound();
     // Re-check on write: the page render is not a security boundary.
     if (!target.canEdit) redirect(`/trip/${slug}/passport`);
+    if (!(await allow("write"))) return;
     await setProgress(
       target.trip.id,
       formData.getAll("place").map(String),
@@ -99,10 +110,14 @@ export default async function CollectPage({
     const target = await tripAccess(slug);
     if (!target) notFound();
     if (!target.canEdit || !target.userId) redirect(`/trip/${slug}/passport`);
+    if (!(await allow("upload"))) return;
 
     const file = formData.get("photo");
     const note = String(formData.get("note") ?? "").trim();
     const placeId = String(formData.get("placeId") ?? "") || null;
+    const dayRaw = Number(formData.get("dayNumber"));
+    const tripDays = target.trip.plan.days?.length ?? 0;
+    const dayNumber = Number.isInteger(dayRaw) && dayRaw >= 1 && dayRaw <= tripDays ? dayRaw : null;
 
     const imagePath =
       file instanceof File && file.size > 0 ? await storeImage(file) : null;
@@ -114,6 +129,34 @@ export default async function CollectPage({
       placeId,
       imagePath,
       note: note || null,
+      dayNumber,
+    });
+    revalidatePath(`/trip/${slug}/collect`);
+  }
+
+  async function reportPlace(formData: FormData) {
+    "use server";
+    const target = await tripAccess(slug);
+    if (!target) notFound();
+    if (!target.canEdit || !target.userId) redirect(`/trip/${slug}/passport`);
+    if (!(await allow("upload"))) return;
+    const input = parseCandidate({
+      name: formData.get("name"),
+      note: formData.get("note"),
+      collectibleHint: formData.get("collectibleHint"),
+      lat: formData.get("lat"),
+      lng: formData.get("lng"),
+    });
+    if (!input) return;
+    const file = formData.get("photo");
+    const imagePath = file instanceof File && file.size > 0 ? await storeImage(file) : null;
+    const country = await getCountryBySlug(target.trip.countrySlug);
+    await addCandidate({
+      ...input,
+      userId: target.userId,
+      countryId: country?.id ?? null,
+      tripId: target.trip.id,
+      imagePath,
     });
     revalidatePath(`/trip/${slug}/collect`);
   }
@@ -256,7 +299,7 @@ export default async function CollectPage({
           </button>
         </form>
 
-        <section className="mt-20 border-t border-ink/[0.08] pt-12">
+        <section id="memories" className="mt-20 scroll-mt-8 border-t border-ink/[0.08] pt-12">
           <h2 className="font-display text-xl font-medium text-forest">Your photos &amp; notes</h2>
           <p className="mt-2 text-sm text-neutral-600">
             Add your own pictures and memories — they go into your passport.
@@ -284,8 +327,10 @@ export default async function CollectPage({
 
           {access.userId ? (
             <form action={addNote} className="mt-6 space-y-4">
+              {presetDay && <input type="hidden" name="dayNumber" value={presetDay} />}
               <select
                 name="placeId"
+                defaultValue={allPlaces.some((pl) => pl.id === presetPlace) ? presetPlace : ""}
                 className="w-full rounded-lg border border-ink/12 bg-cream px-4 py-3 text-forest outline-none focus:border-clay"
               >
                 <option value="">Anywhere on this trip</option>
@@ -323,6 +368,68 @@ export default async function CollectPage({
             </p>
           )}
         </section>
+
+        {access.userId && (
+          <section className="mt-16 border-t border-ink/[0.08] pt-12">
+            <h2 className="font-display text-xl font-medium text-forest">
+              Found somewhere we don&apos;t list?
+            </h2>
+            <p className="mt-2 text-sm text-neutral-600">
+              Tell us and we&apos;ll look into adding it. Reports are private — we check every place
+              before it appears for anyone else.
+            </p>
+
+            {myReports.length > 0 && (
+              <ul className="mt-4 space-y-1 text-sm">
+                {myReports.map((r) => (
+                  <li key={r.id} className="flex justify-between gap-3">
+                    <span className="text-forest">{r.name}</span>
+                    <span className="text-xs text-neutral-500">
+                      {r.status === "promoted" ? "Added — thank you" : r.status === "rejected" ? "Not added" : "Under review"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <form action={reportPlace} className="mt-6 space-y-4">
+              <input
+                name="name"
+                required
+                minLength={2}
+                maxLength={120}
+                placeholder="What is it called?"
+                className="w-full rounded-lg border border-ink/12 bg-cream px-4 py-3 text-forest outline-none focus:border-clay"
+              />
+              <textarea
+                name="note"
+                rows={2}
+                maxLength={1000}
+                placeholder="What makes it worth a visit? How did you get there?"
+                className="w-full rounded-lg border border-ink/12 bg-cream px-4 py-3 text-forest outline-none focus:border-clay"
+              />
+              <input
+                name="collectibleHint"
+                maxLength={300}
+                placeholder="Anything to collect there? A stamp, a pass, a souvenir (optional)"
+                className="w-full rounded-lg border border-ink/12 bg-cream px-4 py-3 text-forest outline-none focus:border-clay"
+              />
+              <input
+                type="file"
+                name="photo"
+                accept="image/jpeg,image/png,image/webp"
+                className="block w-full text-sm text-neutral-600 file:mr-4 file:rounded-full file:border-0 file:bg-clay/15 file:px-5 file:py-2 file:text-clay"
+              />
+              <LocationField />
+              <button
+                type="submit"
+                className="rounded-full border border-clay/40 px-6 py-2.5 text-sm text-clay transition hover:border-clay"
+              >
+                Send report
+              </button>
+            </form>
+          </section>
+        )}
       </div>
     </main>
   );

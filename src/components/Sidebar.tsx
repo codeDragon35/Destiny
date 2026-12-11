@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/auth";
+import Avatar from "@/components/Avatar";
 
 const ITEMS = [
   { href: "/explore", label: "Explore", icon: "◎" },
@@ -11,11 +12,39 @@ const ITEMS = [
 /** Forest rail carrying the primary navigation, per the mockups. */
 export default async function Sidebar() {
   const session = await auth();
-  const initials = (session?.user?.email ?? "")
-    .slice(0, 2)
-    .toUpperCase();
+  const profileHref = session?.user ? "/profile" : "/signin";
+  const profileLabel = session?.user ? "Profile" : "Sign in";
 
   return (
+    <>
+    {/* Phones get a bottom bar: the rail is hidden below md, and a travel app
+        is mostly used on a phone, on the road. */}
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-cream/10 bg-forest px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden print:hidden"
+    >
+      {ITEMS.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          className="flex flex-col items-center gap-0.5 px-2 text-cream/70 hover:text-cream"
+        >
+          <span aria-hidden className="text-lg leading-none">
+            {item.icon}
+          </span>
+          <span className="text-[10px]">{item.label}</span>
+        </Link>
+      ))}
+      <Link href={profileHref} aria-label={profileLabel} className="px-2">
+        <Avatar
+          image={session?.user?.image}
+          email={session?.user?.email}
+          size={28}
+          className="border border-cream/30 text-cream/80"
+        />
+      </Link>
+    </nav>
+    <div aria-hidden className="h-16 w-0 shrink-0 md:hidden" />
     <nav className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col items-center justify-between bg-forest py-5 md:flex">
       <div className="flex flex-col items-center gap-6">
         <Link
@@ -43,13 +72,15 @@ export default async function Sidebar() {
         </ul>
       </div>
 
-      <Link
-        href={session?.user ? "/profile" : "/signin"}
-        className="grid h-8 w-8 place-items-center rounded-full border border-cream/30 text-[11px] text-cream/80 transition hover:border-cream"
-        aria-label={session?.user ? "Profile" : "Sign in"}
-      >
-        {initials || "··"}
+      <Link href={profileHref} aria-label={profileLabel} className="transition hover:opacity-90">
+        <Avatar
+          image={session?.user?.image}
+          email={session?.user?.email}
+          size={32}
+          className="border border-cream/30 text-cream/80"
+        />
       </Link>
     </nav>
+    </>
   );
 }

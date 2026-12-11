@@ -16,14 +16,28 @@ export type GuideReply = {
   chips: GuideChip[];
 };
 
-/** Rough split of a budget, used to show where money goes. */
-export function budgetSplit(total: number) {
-  return [
-    { label: "Flights", share: 0.34 },
-    { label: "Stays", share: 0.26 },
-    { label: "Rail & local", share: 0.22 },
-    { label: "Food & entry", share: 0.18 },
-  ].map((row) => ({ ...row, amount: Math.round(total * row.share) }));
+/**
+ * A rule-of-thumb split of a budget. These are proportions, not prices — the
+ * UI labels them so. The split follows how the traveller said they are moving:
+ * a motorbike trip has no airfare, so it must not show a third of the money
+ * going on flights.
+ */
+export function budgetSplit(total: number, mode?: string | null) {
+  const rows =
+    mode === "flight" || !mode
+      ? [
+          { label: "Flights", share: 0.34 },
+          { label: "Stays", share: 0.26 },
+          { label: "Local travel", share: 0.22 },
+          { label: "Food & entry", share: 0.18 },
+        ]
+      : [
+          { label: mode === "car" || mode === "bike" ? "Fuel & tolls" : "Tickets", share: 0.25 },
+          { label: "Stays", share: 0.38 },
+          { label: "Food & entry", share: 0.27 },
+          { label: "Local travel", share: 0.1 },
+        ];
+  return rows.map((row) => ({ ...row, amount: Math.round(total * row.share) }));
 }
 
 /**
@@ -108,7 +122,7 @@ export function guideView(trip: {
   dietary: string | null;
   interests: string[];
   regionSlugs?: string[] | null;
-  plan: { days: PlannedDay[] };
+  plan: { days: PlannedDay[]; mode?: string | null };
 }): GuideView {
   const days = trip.plan.days ?? [];
   // A trip confined to one region keeps that scope when refining.
@@ -138,7 +152,7 @@ export function guideView(trip: {
       .flatMap((d) => d.places)
       .filter((p) => p.kind === "hidden_gem")
       .map((p) => p.name),
-    split: trip.budget ? budgetSplit(trip.budget) : [],
+    split: trip.budget ? budgetSplit(trip.budget, trip.plan.mode) : [],
     pace: placeCount / Math.max(1, days.length) < 2 ? "Unhurried" : "Full",
   };
 }

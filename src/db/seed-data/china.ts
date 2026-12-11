@@ -24,6 +24,7 @@ const china: SeedCountry = {
       summary: "Colonial waterfront on one bank, a skyline of towers on the other.",
       lat: 31.2304,
       lng: 121.4737,
+      elevationM: 4,
       places: [
         {
           name: "Yu Garden",
@@ -69,6 +70,7 @@ const china: SeedCountry = {
       summary: "The imperial capital: palaces, hutongs and the Great Wall within reach.",
       lat: 39.9042,
       lng: 116.4074,
+      elevationM: 43,
       places: [
         {
           name: "Great Wall at Mutianyu",
@@ -191,6 +193,7 @@ const china: SeedCountry = {
       summary: "Ancient Silk Road terminus, walled city and home of the Terracotta Army.",
       lat: 34.3416,
       lng: 108.9398,
+      elevationM: 405,
       places: [
         {
           name: "Terracotta Army",

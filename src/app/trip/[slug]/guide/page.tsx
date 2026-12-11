@@ -153,7 +153,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             {split.length > 0 && (
               <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
                 <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
-                  Budget split
+                  A typical split
                 </p>
                 <ul className="mt-3 space-y-2 text-sm">
                   {split.map((row) => (
@@ -164,7 +164,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                   ))}
                 </ul>
                 <p className="mt-3 text-[11px] text-neutral-500">
-                  Indicative split, not booked prices.
+                  Rule of thumb, not a quote — log real spending on the day view.
                 </p>
               </div>
             )}

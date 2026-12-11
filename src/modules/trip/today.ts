@@ -28,10 +28,3 @@ export function scheduleFor(day: PlannedDay) {
     };
   });
 }
-
-/** Spend so far, apportioned across elapsed days. Indicative, not booked prices. */
-export function spendSoFar(budget: number | null, dayNumber: number, totalDays: number) {
-  if (!budget) return null;
-  const share = Math.min(1, dayNumber / Math.max(1, totalDays));
-  return Math.round(budget * share * 0.82);
-}

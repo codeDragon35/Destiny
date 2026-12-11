@@ -29,7 +29,46 @@ export type PlannedDay = {
 };
 
 /** Where the traveller starts and ends, when they tell us. */
-export type Origin = { name: string; lat: number; lng: number };
+export type Origin = { name: string; lat: number; lng: number; elevationM?: number | null };
+
+/** A point on the route. Elevation, when known, decides whether roads are hill roads. */
+export type Waypoint = { lat: number; lng: number; elevationM?: number | null };
+
+/**
+ * What differs between countries for the same mode. Trains are the big one:
+ * Indian Railways averages ~70 km/h door to door, while Shinkansen, Chinese
+ * high-speed rail and Frecciarossa run Tokyo→Kyoto and Rome→Florence in two
+ * hours or less. Costing those at Indian speeds made them full-day journeys.
+ */
+export type TravelProfile = { trainKmh: number };
+
+const DEFAULT_PROFILE: TravelProfile = { trainKmh: 70 };
+
+const PROFILES: Record<string, TravelProfile> = {
+  // Effective averages including the winding approach, not top speeds.
+  CN: { trainKmh: 200 },
+  JP: { trainKmh: 200 },
+  IT: { trainKmh: 150 },
+  IN: DEFAULT_PROFILE,
+};
+
+/** Travel profile for an ISO 3166-1 alpha-2 country code. */
+export function travelProfileFor(countryCode: string | null | undefined): TravelProfile {
+  return (countryCode && PROFILES[countryCode.toUpperCase()]) || DEFAULT_PROFILE;
+}
+
+/**
+ * A city at or above this height is hill country: its roads climb and wind.
+ * Elevation replaced a latitude test (north of 30° = mountains) that was only
+ * ever true of the Indian Himalaya — it made Rome→Florence a 13-hour mountain
+ * drive and Tokyo→Kyoto two days by train, while missing Darjeeling, Gangtok
+ * and Munnar entirely and calling Amritsar, on the Punjab plain, "high".
+ */
+export const HILL_ELEVATION_M = 1000;
+
+function inHills(p: Waypoint) {
+  return (p.elevationM ?? 0) >= HILL_ELEVATION_M;
+}
 
 /**
  * How the traveller crosses the distance. The same two cities are a different
@@ -53,6 +92,11 @@ export type TripPlan = {
   origin?: Origin | null;
   /** How they travelled, when stated. */
   mode?: TravelMode | null;
+  /**
+   * AI-written notes explaining the plan, added after the trip is saved. Never
+   * changes the plan itself; absent when AI is off or has not finished.
+   */
+  narrative?: import("@/modules/ai/validate").Narrative | null;
 };
 
 /** A comfortable day of sightseeing before travel and meals are counted. */
@@ -97,23 +141,21 @@ const ROAD_KMH: Record<Exclude<TravelMode, "flight">, { plain: number; hill: num
 };
 
 export function travelEstimate(
-  from: { lat: number; lng: number },
-  to: { lat: number; lng: number },
+  from: Waypoint,
+  to: Waypoint,
   mode?: TravelMode | null,
+  profile: TravelProfile = DEFAULT_PROFILE,
 ) {
   const straight = haversineKm(from, to);
   // Both ends in the hills means a mountain road the whole way. Testing either
   // end made Mumbai→Dharamshala a 2,500km Himalayan drive: 91 hours over nine
   // days, when the journey is a flight and a morning in a taxi.
-  const inHills = (p: { lat: number }) => p.lat > 30;
-  const mountainous = inHills(from) && inHills(to) && straight > 60;
+  const mountainous = inHills(from) && inHills(to);
 
-  // A road leg with one end high in the mountains runs on mountain road for its
-  // last stretch whichever way it is travelled — Delhi→Leh is not an expressway
-  // run, and coming back down takes just as long as going up.
-  const high = (p: { lat: number }) => p.lat > 31.5;
-  const climbs =
-    !mountainous && straight > 200 && ((high(to) && !inHills(from)) || (high(from) && !inHills(to)));
+  // A road leg with one end in the hills runs on mountain road for its last
+  // stretch whichever way it is travelled — Delhi→Leh is not an expressway run,
+  // and coming back down takes just as long as going up.
+  const climbs = !mountainous && inHills(from) !== inHills(to);
   const detour = mountainous ? 1.7 : climbs ? 1.5 : 1.3;
   const km = Math.round(straight * detour);
 
@@ -128,14 +170,18 @@ export function travelEstimate(
   if (flying) {
     const flightHours = 1.2 + straight / 700;
     // Transfers, check-in and the wait: roughly three hours around the flight.
-    const approach = (inHills(to) && !inHills(from)) || (inHills(from) && !inHills(to)) ? 4 : 0;
+    const approach = climbs ? 4 : 0;
     const hours = Math.round((flightHours + 3 + approach) * 10) / 10;
     return { km, hours, fullDay: hours > 6, days: hours > 14 ? 2 : 1 };
   }
 
   // On the road. Mountain roads crawl; the plains run on expressways. A leg that
   // climbs into the hills averages the two.
-  const road = ROAD_KMH[(mode ?? "car") as Exclude<TravelMode, "flight">];
+  const base = ROAD_KMH[(mode ?? "car") as Exclude<TravelMode, "flight">];
+  // Fast rail runs on its own alignment, so only the plains speed changes; a
+  // hill line is a hill line in any country.
+  const road =
+    mode === "train" ? { ...base, plain: Math.max(base.plain, profile.trainKmh) } : base;
   const kmh = mountainous
     ? road.hill
     : climbs
@@ -200,6 +246,7 @@ export function planTrip({
   placesByCity,
   origin,
   mode,
+  profile = DEFAULT_PROFILE,
 }: {
   days: number;
   interests: Interest[];
@@ -210,6 +257,7 @@ export function planTrip({
     /** Optional so existing callers keep working; without it travel is not costed. */
     lat?: number;
     lng?: number;
+    elevationM?: number | null;
   }[];
   /**
    * Where the journey begins and ends. A trip that drops the traveller in Kaza
@@ -219,6 +267,8 @@ export function planTrip({
   origin?: Origin | null;
   /** How they are travelling. Without it, mode is inferred from distance. */
   mode?: TravelMode | null;
+  /** Country-specific speeds; defaults to Indian Railways. */
+  profile?: TravelProfile;
 }): TripPlan {
   const cities = placesByCity
     .map((c) => {
@@ -245,7 +295,9 @@ export function planTrip({
   // Walk to the nearest unvisited city each time. Ordering by interest alone
   // sent people back and forth across a state between consecutive days.
   const coordOf = (c: (typeof picked)[number]) =>
-    c.lat === undefined || c.lng === undefined ? null : { lat: c.lat, lng: c.lng };
+    c.lat === undefined || c.lng === undefined
+      ? null
+      : { lat: c.lat, lng: c.lng, elevationM: c.elevationM ?? null };
 
   const visitable: typeof picked = [];
   const remaining = [...picked];
@@ -258,7 +310,7 @@ export function planTrip({
     let nearestKm = Infinity;
     remaining.forEach((c, i) => {
       const to = coordOf(c);
-      const km = to ? travelEstimate(origin, to, mode).km : Infinity;
+      const km = to ? travelEstimate(origin, to, mode, profile).km : Infinity;
       if (km < nearestKm) {
         nearestKm = km;
         nearest = i;
@@ -283,7 +335,7 @@ export function planTrip({
     let bestKm = Infinity;
     remaining.forEach((candidate, i) => {
       const to = coordOf(candidate);
-      const km = to ? travelEstimate(from, to, mode).km : Infinity;
+      const km = to ? travelEstimate(from, to, mode, profile).km : Infinity;
       if (km < bestKm) {
         bestKm = km;
         bestIndex = i;
@@ -304,7 +356,7 @@ export function planTrip({
       const from = coordOf(list[i - 1]);
       const to = coordOf(list[i]);
       if (!from || !to) continue;
-      const leg = travelEstimate(from, to, mode);
+      const leg = travelEstimate(from, to, mode, profile);
       if (leg.fullDay) n += leg.days;
     }
     return n;
@@ -316,11 +368,11 @@ export function planTrip({
     const last = coordOf(list[list.length - 1]);
     let n = 0;
     if (first) {
-      const inbound = travelEstimate(origin, first, mode);
+      const inbound = travelEstimate(origin, first, mode, profile);
       if (inbound.fullDay) n += inbound.days;
     }
     if (last) {
-      const home = travelEstimate(last, origin, mode);
+      const home = travelEstimate(last, origin, mode, profile);
       if (home.fullDay) n += home.days;
     }
     return n;
@@ -363,7 +415,7 @@ export function planTrip({
     const to = coordOf(city);
     const leg =
       from && to && fromName
-        ? { ...travelEstimate(from, to, mode), fromCityName: fromName, toCityName: city.cityName }
+        ? { ...travelEstimate(from, to, mode, profile), fromCityName: fromName, toCityName: city.cityName }
         : null;
 
     // A journey over six hours is the whole day, taken before any sightseeing
@@ -412,7 +464,7 @@ export function planTrip({
   const lastCoord = lastCity ? coordOf(lastCity) : null;
   if (origin && lastCoord && plan.length > 0) {
     const home = {
-      ...travelEstimate(lastCoord, origin, mode),
+      ...travelEstimate(lastCoord, origin, mode, profile),
       fromCityName: lastCity.cityName,
       toCityName: origin.name,
     };

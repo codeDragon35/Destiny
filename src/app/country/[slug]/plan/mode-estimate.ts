@@ -3,6 +3,7 @@
 import {
   planTrip,
   daysNeededFor,
+  travelProfileFor,
   type Interest,
   type TravelMode,
 } from "@/modules/trip/planner";
@@ -38,6 +39,7 @@ export async function estimateModes(
         citySlug: c.slug,
         lat: c.lat,
         lng: c.lng,
+        elevationM: c.elevationM,
         places: (await listPlacesForCity(c.id)).filter((p) => wanted.has(p.id)),
       })),
     )
@@ -51,7 +53,12 @@ export async function estimateModes(
       )
     : undefined;
   const origin = originCity
-    ? { name: originCity.name, lat: originCity.lat, lng: originCity.lng }
+    ? {
+          name: originCity.name,
+          lat: originCity.lat,
+          lng: originCity.lng,
+          elevationM: originCity.elevationM,
+        }
     : null;
 
   const modes: TravelMode[] = ["flight", "train", "bus", "car", "bike"];
@@ -63,6 +70,7 @@ export async function estimateModes(
       placesByCity,
       origin,
       mode,
+      profile: travelProfileFor(country.code),
     };
     const needed = daysNeededFor(input);
     // A mode that cannot fit the trip inside the ceiling reports null rather

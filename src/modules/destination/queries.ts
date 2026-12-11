@@ -25,6 +25,8 @@ export type City = {
   lng: number;
   placeCount: number;
   wikidataId: string | null;
+  /** Metres above sea level, when known. */
+  elevationM: number | null;
 };
 
 export type Place = {
@@ -85,6 +87,7 @@ export async function listCitiesForCountry(countryId: string): Promise<City[]> {
       c.summary,
       ST_Y(c.location) AS lat,
       ST_X(c.location) AS lng,
+      c.elevation_m AS "elevationM",
       c.wikidata_id AS "wikidataId",
       COUNT(p.id)::int AS "placeCount"
     FROM cities c
@@ -105,6 +108,7 @@ export async function getCityBySlug(countryId: string, slug: string) {
       summary,
       ST_Y(location) AS lat,
       ST_X(location) AS lng,
+      elevation_m AS "elevationM",
       wikidata_id AS "wikidataId"
     FROM cities
     WHERE country_id = ${countryId} AND slug = ${slug}
@@ -119,8 +123,14 @@ export async function getCityBySlug(countryId: string, slug: string) {
  * we cannot place is ignored rather than guessed at.
  */
 export async function listOriginChoices(countryId: string) {
-  const rows = await db.execute<{ name: string; slug: string; lat: number; lng: number }>(sql`
-    SELECT name, slug, ST_Y(location) AS lat, ST_X(location) AS lng
+  const rows = await db.execute<{
+    name: string;
+    slug: string;
+    lat: number;
+    lng: number;
+    elevationM: number | null;
+  }>(sql`
+    SELECT name, slug, ST_Y(location) AS lat, ST_X(location) AS lng, elevation_m AS "elevationM"
     FROM cities
     WHERE country_id = ${countryId}
     ORDER BY name
@@ -267,6 +277,7 @@ export async function listCitiesForRegion(regionId: string): Promise<City[]> {
       c.id, c.name, c.slug, c.summary,
       ST_Y(c.location) AS lat,
       ST_X(c.location) AS lng,
+      c.elevation_m AS "elevationM",
       c.wikidata_id AS "wikidataId",
       COUNT(p.id)::int AS "placeCount"
     FROM cities c
@@ -342,4 +353,14 @@ export async function activitiesByPlaceIds(placeIds: string[]) {
     map.set(row.placeId, list);
   }
   return map;
+}
+
+/** Every city in a country with its region's slug, for reading place names out of free text. */
+export async function listCityRegions(countryId: string) {
+  const rows = await db.execute<{ name: string; regionSlug: string | null }>(sql`
+    SELECT c.name, r.slug AS "regionSlug"
+    FROM cities c LEFT JOIN regions r ON r.id = c.region_id
+    WHERE c.country_id = ${countryId}
+  `);
+  return [...rows];
 }
