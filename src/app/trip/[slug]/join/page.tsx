@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { getTripBySlug } from "@/modules/trip/queries";
 import { joinTrip } from "@/modules/trip/members";
 import { allow } from "@/modules/ratelimit";
+import SubmitButton from "@/components/SubmitButton";
 
 export const dynamic = "force-dynamic";
 
@@ -66,12 +67,12 @@ export default async function JoinTripPage({
 
         <form action={join} className="mt-8">
           <input type="hidden" name="t" value={token} />
-          <button
-            type="submit"
+          <SubmitButton
+            pendingLabel="Joining…"
             className="rounded-md bg-clay px-8 py-3 font-display text-cream transition hover:bg-accent-600"
           >
             {session?.user ? "Join this trip" : "Sign in to join"}
-          </button>
+          </SubmitButton>
         </form>
         <Link href={`/trip/${slug}`} className="mt-4 inline-block text-sm text-neutral-600 hover:text-clay">
           Just look at the itinerary

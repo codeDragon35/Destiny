@@ -10,6 +10,7 @@ import Sidebar from "@/components/Sidebar";
 import Reveal from "@/components/Reveal";
 import { auth, signOut } from "@/auth";
 import { listTripsForUser, passportSummary } from "@/modules/trip/queries";
+import SubmitButton from "@/components/SubmitButton";
 
 export const dynamic = "force-dynamic";
 
@@ -81,20 +82,21 @@ export default async function ProfilePage() {
                   required
                 />
               </label>
-              <button
-                type="submit"
+              <SubmitButton
+                pendingLabel="Saving…"
                 className="rounded-full bg-forest px-3 py-1 text-xs text-cream transition hover:opacity-90"
               >
                 Save
-              </button>
+              </SubmitButton>
               {session.user.image && (
-                <button
+                <SubmitButton
                   formAction={removeAvatar}
                   formNoValidate
+                  pendingLabel="Removing…"
                   className="text-xs text-neutral-500 hover:text-clay"
                 >
                   Remove
-                </button>
+                </SubmitButton>
               )}
             </form>
           </div>

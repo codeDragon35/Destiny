@@ -22,6 +22,7 @@ import { listMemories } from "@/modules/passport/memories";
 import { getPhoto } from "@/modules/media/wikimedia";
 import { getCountryBySlug } from "@/modules/destination/queries";
 import { accentFor } from "@/lib/accent";
+import SubmitButton from "@/components/SubmitButton";
 
 export const dynamic = "force-dynamic";
 
@@ -415,12 +416,12 @@ export default async function TodayPage({
                     placeholder="What was it? (optional)"
                     className="w-full rounded-md border border-ink/12 bg-surface px-2 py-2 text-sm text-forest"
                   />
-                  <button
-                    type="submit"
+                  <SubmitButton
+                    pendingLabel="Saving…"
                     className="w-full rounded-md bg-forest px-4 py-2 font-display text-sm text-cream transition hover:opacity-90"
                   >
                     Log spending
-                  </button>
+                  </SubmitButton>
                 </form>
               )}
             </div>

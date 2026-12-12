@@ -17,6 +17,7 @@ import LocationField from "@/components/LocationField";
 import { parseCandidate } from "@/modules/candidates/rules";
 import { addCandidate, listCandidatesForTrip } from "@/modules/candidates/queries";
 import { getCountryBySlug } from "@/modules/destination/queries";
+import SubmitButton from "@/components/SubmitButton";
 
 export const dynamic = "force-dynamic";
 
@@ -296,12 +297,12 @@ export default async function CollectPage({
             })}
           </div>
 
-          <button
-            type="submit"
+          <SubmitButton
+            pendingLabel="Making your passport…"
             className="mt-12 rounded-full bg-clay px-8 py-3 font-medium text-cream transition hover:bg-clay/90"
           >
             Next — create my passport →
-          </button>
+          </SubmitButton>
         </form>
 
         <section id="memories" className="mt-20 scroll-mt-8 border-t border-ink/[0.08] pt-12">
@@ -357,12 +358,12 @@ export default async function CollectPage({
                 accept="image/jpeg,image/png,image/webp"
                 className="block w-full text-sm text-neutral-600 file:mr-4 file:rounded-full file:border-0 file:bg-clay/15 file:px-5 file:py-2 file:text-clay"
               />
-              <button
-                type="submit"
+              <SubmitButton
+                pendingLabel="Adding…"
                 className="rounded-full border border-clay/40 px-6 py-2.5 text-sm text-clay transition hover:border-clay"
               >
                 Add to my journey
-              </button>
+              </SubmitButton>
             </form>
           ) : (
             <p className="mt-6 rounded-xl border border-ink/[0.08] bg-cream px-5 py-4 text-sm text-neutral-600">
@@ -426,12 +427,12 @@ export default async function CollectPage({
                 className="block w-full text-sm text-neutral-600 file:mr-4 file:rounded-full file:border-0 file:bg-clay/15 file:px-5 file:py-2 file:text-clay"
               />
               <LocationField />
-              <button
-                type="submit"
+              <SubmitButton
+                pendingLabel="Sending…"
                 className="rounded-full border border-clay/40 px-6 py-2.5 text-sm text-clay transition hover:border-clay"
               >
                 Send report
-              </button>
+              </SubmitButton>
             </form>
           </section>
         )}

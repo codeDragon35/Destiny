@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/auth";
+import SubmitButton from "@/components/SubmitButton";
 
 export const dynamic = "force-dynamic";
 
@@ -48,12 +49,12 @@ export default async function SignInPage({
             placeholder="you@example.com"
             className="w-full rounded-lg border border-ink/12 bg-cream px-4 py-3 text-forest placeholder:text-neutral-600/50 outline-none transition focus:border-clay"
           />
-          <button
-            type="submit"
+          <SubmitButton
+            pendingLabel="Sending your link…"
             className="w-full rounded-full bg-clay py-3 font-medium text-cream transition hover:bg-clay/90"
           >
             Email me a link
-          </button>
+          </SubmitButton>
         </form>
       </div>
     </main>

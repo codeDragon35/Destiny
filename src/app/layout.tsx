@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import ServiceWorker from "@/components/ServiceWorker";
+import NavigationProgress from "@/components/NavigationProgress";
 import { Overpass } from "next/font/google";
 import "./globals.css";
 
@@ -28,6 +30,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${display.variable} ${sans.variable}`}>
       <body>
         <ServiceWorker />
+        {/* Reads the URL, so it needs its own Suspense boundary. */}
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         {children}
       </body>
     </html>

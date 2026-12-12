@@ -31,6 +31,7 @@ import {
 import { saveTrip, setTripNarrative } from "@/modules/trip/queries";
 import { auth } from "@/auth";
 import { accentFor } from "@/lib/accent";
+import SubmitButton from "@/components/SubmitButton";
 
 export const dynamic = "force-dynamic";
 
@@ -306,12 +307,12 @@ export default async function PlanPage({
               placeholder="Ten quiet days in the mountains from Delhi, vegetarian, about ₹1 lakh, going by train in March."
               className="mt-3 w-full rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
             />
-            <button
-              type="submit"
+            <SubmitButton
+              pendingLabel="Reading your trip…"
               className="mt-3 rounded-md bg-forest px-5 py-2 font-display text-sm text-cream transition hover:opacity-90"
             >
               Fill in the form
-            </button>
+            </SubmitButton>
           </form>
 
         {understood && (
@@ -520,13 +521,12 @@ export default async function PlanPage({
             </div>
           </section>
 
-          <button
-            type="submit"
-            className="mt-8 rounded-md px-8 py-3 font-display text-cream shadow-md transition hover:opacity-90"
-            style={{ backgroundColor: accent.hex }}
+          <SubmitButton
+            pendingLabel="Building your itinerary…"
+            className="mt-8 rounded-md px-8 py-3 font-display text-cream shadow-md transition hover:opacity-90" style={{ backgroundColor: accent.hex }}
           >
             Build my itinerary →
-          </button>
+          </SubmitButton>
         </form>
       </main>
     </div>

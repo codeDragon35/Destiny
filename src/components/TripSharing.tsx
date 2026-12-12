@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import Avatar from "@/components/Avatar";
+import SubmitButton from "@/components/SubmitButton";
 import { tripAccess } from "@/modules/trip/access";
 import {
   disableInvites,
@@ -64,14 +65,14 @@ export default async function TripSharing({ slug, tripId }: { slug: string; trip
           />
           <div className="mt-3 flex flex-wrap gap-2">
             <form action={newLink}>
-              <button className="rounded-full border border-ink/12 px-4 py-1.5 text-xs text-forest hover:border-clay">
+              <SubmitButton pendingLabel="Making a link…" className="rounded-full border border-ink/12 px-4 py-1.5 text-xs text-forest hover:border-clay">
                 Make a new link
-              </button>
+              </SubmitButton>
             </form>
             <form action={stopSharing}>
-              <button className="rounded-full px-4 py-1.5 text-xs text-neutral-600 hover:text-clay">
+              <SubmitButton pendingLabel="Stopping…" className="rounded-full px-4 py-1.5 text-xs text-neutral-600 hover:text-clay">
                 Stop sharing
-              </button>
+              </SubmitButton>
             </form>
           </div>
           <p className="mt-2 text-[11px] text-neutral-500">
@@ -81,9 +82,9 @@ export default async function TripSharing({ slug, tripId }: { slug: string; trip
         </>
       ) : (
         <form action={newLink} className="mt-3">
-          <button className="rounded-md bg-forest px-5 py-2 font-display text-sm text-cream hover:opacity-90">
+          <SubmitButton pendingLabel="Creating your link…" className="rounded-md bg-forest px-5 py-2 text-sm font-bold text-white hover:opacity-90">
             Create an invite link
-          </button>
+          </SubmitButton>
         </form>
       )}
 
@@ -95,7 +96,9 @@ export default async function TripSharing({ slug, tripId }: { slug: string; trip
               <span className="min-w-0 flex-1 truncate text-neutral-700">{m.email}</span>
               <form action={remove}>
                 <input type="hidden" name="userId" value={m.userId} />
-                <button className="text-xs text-neutral-500 hover:text-clay">Remove</button>
+                <SubmitButton pendingLabel="Removing…" className="text-xs text-neutral-500 hover:text-clay">
+                  Remove
+                </SubmitButton>
               </form>
             </li>
           ))}

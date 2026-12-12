@@ -467,3 +467,47 @@
     padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Loading: a plane on the route line. One motion, only while something is
+   actually loading; still for anyone who asks for reduced motion. */
+@keyframes nav-fly {
+  0% { left: -24px; }
+  100% { left: 100%; }
+}
+@keyframes nav-trail {
+  0% { width: 0; }
+  100% { width: 100%; }
+}
+.nav-progress-plane {
+  animation: nav-fly 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.nav-progress-trail {
+  animation: nav-trail 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@keyframes plane-arc {
+  0% { offset-distance: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+.plane-arc {
+  offset-path: path("M20 78 Q160 -10 300 78");
+  offset-rotate: auto;
+  animation: plane-arc 2.2s ease-in-out infinite;
+}
+
+@keyframes plane-hop {
+  0%, 100% { transform: translate(-2px, 1px) rotate(-4deg); }
+  50% { transform: translate(3px, -2px) rotate(4deg); }
+}
+.plane-hop {
+  animation: plane-hop 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress-plane { animation: none; left: 50%; }
+  .nav-progress-trail { animation: none; width: 50%; }
+  .plane-arc { animation: none; offset-distance: 50%; }
+  .plane-hop { animation: none; }
+}

@@ -231,9 +231,18 @@ so `offset-path` shares the viewBox coordinate space rather than needing to be s
 The keyframes are stepped, not linear, so the dot dwells at each state — a constant glide reads as a
 loading spinner.
 
-**Motion** is progressive enhancement only. `Reveal` starts *visible* and hides itself solely for elements
-  below the fold — so content still renders if JS never runs, and nothing flickers on load. It also respects
-  `prefers-reduced-motion`.
+**Motion** is progressive enhancement only. `Reveal` no longer animates or hides anything: it used to
+  hide cards below the fold until an IntersectionObserver fired, and when it never fired a city page showed
+  two of its three places. Keep content visible by default.
+
+**Loading feedback is a plane on the route line**, in three places, all still under `prefers-reduced-motion`:
+  - `NavigationProgress` (root layout): a plane crossing a line along the top from any same-site link click
+    until the URL changes. It reads `useSearchParams`, so it sits in its own `<Suspense>`.
+  - `loading.tsx` → `PlaneLoader`: a plane flying an arc between two stations while a page renders. Next
+    shows it instantly only in production (it is prefetched); in `next dev` it appears late or not at all.
+  - `SubmitButton`: every form's submit button shows a hopping plane and a "doing it" label ("Building your
+    itinerary…") and disables itself via `useFormStatus`. It must sit inside the form it submits; use it for
+    any new form.
 - Tailwind cannot see interpolated class names: `group-hover:${x}` silently produces no CSS. Store complete
   class strings (see the `KIND` map in the city page) instead of building them from fragments.
 
