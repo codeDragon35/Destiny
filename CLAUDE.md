@@ -142,39 +142,37 @@ Coordinates live in PostGIS `geometry(Point,4326)` columns via Drizzle's native 
 Do not hand-edit files in `drizzle/` — they are generated. If a generated type comes out wrong, fix the
 column definition in `src/db/schema.ts` and regenerate.
 
-## Theme — Organic design system
+## Theme — Route-map design system
 
-The app follows the mockups in `design-mockups/` (`Destiny Web Mockups.dc.html`, ten screens). It is a
-**warm paper theme, not dark**: cream ground, forest ink, clay accent. The earlier dark-navy theme was
-replaced wholesale — do not reintroduce `space`/`midnight`/`jade` tokens.
+Redesigned December 2026 with the frontend-design plugin, replacing the cream-and-clay "Organic" theme of
+`design-mockups/` (the plugin flags that palette as a generic AI default, and photos were washed out to match
+it). The idea is a **railway route map**: a trip is drawn as a line with stations, and that one element leads
+every trip page (`RouteLine`, the day list's vertical rail, the sample route on the home page).
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| `paper` | `#F5EAD8` | Page ground |
-| `surface` | `#EBDDC5` | Inset panels, inputs |
-| `cream` | `#FFF9ED` | Cards |
-| `ink` | `#201E1D` | Body text |
-| `forest` | `#173F35` | Headings, sidebar rail |
-| `clay` | `#C67139` | Primary accent, buttons |
-| `sage` | `#7A8A5E` | Secondary accent |
+| `paper` / `cream` | `#FFFFFF` | Page ground, cards |
+| `surface` | `#F2F2EF` | Inputs, inset panels |
+| `ink` | `#16181B` | Body text, headlines |
+| `forest` | `#123F7A` | Route blue: structure, rails, sidebar, globe panel |
+| `clay` | `#C24E0C` | Signal orange: primary action, stations, leg times |
+| `sage` | `#1E8C5A` | Go-green |
 
-Ramps `neutral-*`, `accent-*` and `leaf-*` follow the design system's OKLCH scale; `shadow-sm/md/lg` are its
-ink-tinted elevations. Source of truth is `design-mockups/_ds/.../styles.css`.
+Token *names* were kept so every page restyles from `tailwind.config.ts`; ramps `neutral-*`, `accent-*`
+(orange) and `leaf-*` (green) follow. Radii are signage-small (4/8/16px).
 
-**Typography**: Caprasimo display for headings, Figtree for body. Note that `next/font` rejects `axes`
-alongside explicit `weight` values, and `@apply font-display` fails inside `@layer base`; set
-`font-family: var(--font-display)` directly there instead.
+**Typography**: Overpass (drawn from US highway signage) for everything; headings at 800–900 weight with
+tight tracking. **No all-caps labels and no middle-dot detail strings** — write plain phrases ("256 km, 4.7 h").
+The passport keeps its stamp lettering, which is authentic there.
 
-**Photography is `.washed`** — desaturated and lifted so it sits on paper rather than fighting it. A
-full-saturation photo on this ground looks pasted on.
+**Photography is shown at full colour** (`.washed` is now only a touch of contrast). Heroes use a black
+bottom gradient, never a colour tint, and `.hero-kicker` forces back links and counts white on any photo.
 
-**Accent colour is per country**, keyed by motif via `src/lib/accent.ts`: clay for China, accent-600 for
-Japan, leaf for India, forest for Italy. Event cards take their tone from what the event *is*
-(`src/lib/event-tone.ts`) — blossom renders accent, autumn foliage clay, festivals leaf.
+**Accent colour is per country**, keyed by motif via `src/lib/accent.ts`. Event cards take their tone from
+what the event *is* (`src/lib/event-tone.ts`).
 
-**Motifs keep moving.** Each draws itself in once, then loops forever: the crane flies with flapping wings,
-the dragon undulates, the peacock's fan sways, laurel rustles. A motif that animates once and freezes reads
-as broken — verify with `getComputedStyle(el).transform` sampled twice, not by eye on a screenshot.
+**Motifs keep moving.** Each draws itself in once, then loops forever. A motif that animates once and
+freezes reads as broken — verify with `getComputedStyle(el).transform` sampled twice, not by eye.
 
 ## Globe
 

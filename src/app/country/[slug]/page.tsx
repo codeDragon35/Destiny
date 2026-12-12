@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
 import { notFound } from "next/navigation";
 import Hero from "@/components/Hero";
 import { accentFor } from "@/lib/accent";
@@ -31,7 +32,9 @@ export default async function CountryPage({ params }: { params: Promise<{ slug: 
   const accent = accentFor(country.motif);
 
   return (
-    <main className="relative min-h-dvh bg-paper">
+    <div className="flex min-h-dvh bg-paper">
+      <Sidebar />
+      <main className="relative min-w-0 flex-1">
       <Hero
         title={country.name}
         summary={country.summary}
@@ -47,24 +50,20 @@ export default async function CountryPage({ params }: { params: Promise<{ slug: 
             </Link>
             <div className="mt-6 flex items-center gap-3 text-sm text-neutral-600">
               <span className="text-4xl leading-none">{country.emoji}</span>
-              <span className={`h-px w-8 ${accent.rule}`} />
               <span>
-                {cities.length} {cities.length === 1 ? "city" : "cities"} · {totalPlaces} places
+                {cities.length} {cities.length === 1 ? "city" : "cities"} and {totalPlaces} places
               </span>
             </div>
           </div>
         }
       />
 
-      <section className="mx-auto max-w-6xl px-6 pb-20 pt-4 sm:px-10">
+      <section className="mx-auto max-w-6xl px-6 pb-20 pt-10 sm:px-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className={`flex items-center gap-4 text-xs uppercase tracking-[0.35em] ${accent.text}`}>
-            Where to go
-            <span className={`h-px w-16 ${accent.rule}`} />
-          </h2>
+          <h2 className="text-3xl font-extrabold text-ink">Where to go</h2>
           <Link
             href={`/country/${country.slug}/plan`}
-            className="rounded-full px-6 py-2.5 text-sm font-medium text-cream transition hover:opacity-90"
+            className="rounded-md px-6 py-3 text-base font-bold text-white shadow-md transition hover:opacity-90"
             style={{ backgroundColor: accent.hex }}
           >
             Plan a trip
@@ -74,10 +73,7 @@ export default async function CountryPage({ params }: { params: Promise<{ slug: 
         {regions.length > 0 && (
           <div className="mt-12">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <h3 className={`flex items-center gap-4 text-xs uppercase tracking-[0.35em] ${accent.text}`}>
-                Choose a {regions[0].kind}
-                <span className={`h-px w-16 ${accent.rule}`} />
-              </h3>
+              <h3 className="text-xl font-extrabold text-ink">Choose a {regions[0].kind}</h3>
               <p className="text-xs text-neutral-500">
                 {mapped.length} of {regions.length} mapped so far
               </p>
@@ -104,11 +100,10 @@ export default async function CountryPage({ params }: { params: Promise<{ slug: 
           <PracticalInfo
             info={practicalInfoFor(country.code)!}
             countryName={country.name}
-            accentText={accent.text}
-            accentRule={accent.rule}
           />
         )}
       </section>
-    </main>
+      </main>
+    </div>
   );
 }

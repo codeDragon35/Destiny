@@ -105,7 +105,7 @@ export default async function ProfilePage() {
             <Reveal key={stat.label} delay={i * 70} className="h-full">
               <div className="h-full rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
                 <p className="font-display text-3xl text-clay">{stat.value}</p>
-                <p className="mt-1 text-xs uppercase tracking-wide text-neutral-600">
+                <p className="mt-1 text-xs text-neutral-600 font-semibold">
                   {stat.label}
                 </p>
               </div>

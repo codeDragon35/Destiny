@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
+import TripNav from "@/components/TripNav";
 import Reveal from "@/components/Reveal";
 import { getTripBySlug } from "@/modules/trip/queries";
 import { guideView } from "@/modules/trip/guide";
@@ -28,6 +29,9 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     <div className="flex min-h-dvh bg-paper">
       <Sidebar />
       <main className="min-w-0 flex-1 px-6 py-8 sm:px-10">
+        <div className="-mx-6 -mt-8 mb-8 sm:-mx-10">
+          <TripNav slug={trip.slug} current="guide" />
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-leaf-300 font-display text-forest">
@@ -36,7 +40,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             <div>
               <p className="font-display text-lg text-forest">Destiny</p>
               <p className="text-xs text-neutral-600">
-                Your travel guide · planning {trip.countryName}, {trip.days} days
+                Your travel guide for {trip.days} days in {trip.countryName}
               </p>
             </div>
           </div>
@@ -50,7 +54,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div>
-            <p className="text-center text-[11px] uppercase tracking-[0.2em] text-neutral-500">
+            <p className="text-center text-[11px] text-neutral-500 font-semibold">
               Today
             </p>
 
@@ -95,9 +99,9 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                 <div>
                   <p className="font-display text-xl text-forest">{cities.join(" → ")}</p>
                   <p className="mt-1 text-xs text-neutral-600">
-                    {trip.days} days · {cities.length}{" "}
-                    {cities.length === 1 ? "base" : "bases"} · {placeCount} places
-                    {trip.dietary ? ` · ${trip.dietary}` : ""}
+                    {trip.days} days, {cities.length}{" "}
+                    {cities.length === 1 ? "base" : "bases"}, {placeCount} places
+                    {trip.dietary ? `, ${trip.dietary}` : ""}
                   </p>
                 </div>
                 <Link
@@ -129,7 +133,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 
           <aside className="space-y-4">
             <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+              <p className="text-[11px] text-neutral-600 font-semibold">
                 What the guide is working with
               </p>
               <dl className="mt-3 space-y-2 text-sm">
@@ -152,7 +156,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 
             {split.length > 0 && (
               <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
-                <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+                <p className="text-[11px] text-neutral-600 font-semibold">
                   A typical split
                 </p>
                 <ul className="mt-3 space-y-2 text-sm">
@@ -170,7 +174,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             )}
 
             <div className="rounded-md border border-leaf-300 bg-leaf-100 p-5">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+              <p className="text-[11px] text-leaf-700 font-semibold">
                 Saved from the map
               </p>
               <p className="mt-2 text-sm text-forest">

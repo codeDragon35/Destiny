@@ -111,7 +111,7 @@ export default function GuidePanel({
 
               {view.chosen.length > 0 && (
                 <div className="rounded-md border border-ink/[0.08] bg-cream p-4 shadow-sm">
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+                  <p className="text-[11px] text-neutral-600 font-semibold">
                     What I picked
                   </p>
                   <ul className="mt-2 space-y-1.5 text-sm">
@@ -119,7 +119,7 @@ export default function GuidePanel({
                       <li key={d.day}>
                         <span className="text-neutral-500">Day {d.day}</span>{" "}
                         <span className="text-forest">{d.places.join(", ")}</span>
-                        <span className="text-neutral-500"> · {d.cityName}</span>
+                        <span className="text-neutral-500"> in {d.cityName}</span>
                       </li>
                     ))}
                   </ul>
@@ -128,7 +128,7 @@ export default function GuidePanel({
 
               {view.split.length > 0 && (
                 <div className="rounded-md border border-ink/[0.08] bg-cream p-4 shadow-sm">
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+                  <p className="text-[11px] text-neutral-600 font-semibold">
                     A typical split
                   </p>
                   <ul className="mt-2 space-y-1.5 text-sm">
@@ -147,7 +147,7 @@ export default function GuidePanel({
 
               {view.hiddenNames.length > 0 && (
                 <div className="rounded-md border border-leaf-300 bg-leaf-100 p-4">
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+                  <p className="text-[11px] text-leaf-700 font-semibold">
                     Hidden places folded in
                   </p>
                   <p className="mt-1 text-sm text-forest">{view.hiddenNames.join(", ")}</p>

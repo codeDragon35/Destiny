@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
+import TripNav from "@/components/TripNav";
 import { notFound, redirect } from "next/navigation";
 import { kindOf } from "@/components/CollectibleBadge";
 import { tripAccess } from "@/modules/trip/access";
@@ -162,13 +164,16 @@ export default async function CollectPage({
   }
 
   return (
-    <main className="min-h-dvh bg-paper">
+    <div className="flex min-h-dvh bg-paper">
+      <Sidebar />
+      <main className="relative min-w-0 flex-1">
+        <TripNav slug={slug} current="collect" />
       <div className="mx-auto max-w-3xl px-6 py-16 sm:px-10 sm:py-24">
         <Link href={`/trip/${slug}`} className="text-sm text-neutral-600 transition hover:text-clay">
           ← Itinerary
         </Link>
 
-        <p className="mt-10 text-xs uppercase tracking-[0.35em] text-clay">Your journey</p>
+        <p className="mt-10 text-xs text-clay font-semibold">Your journey</p>
         <h1 className="mt-4 font-display text-4xl font-semibold text-forest sm:text-5xl">
           What did you see and collect?
         </h1>
@@ -211,7 +216,7 @@ export default async function CollectPage({
                             name="place"
                             value={place.id}
                             defaultChecked={progress.places.has(place.id)}
-                            className="mt-1 h-4 w-4 shrink-0 accent-[#C67139]"
+                            className="mt-1 h-4 w-4 shrink-0 accent-[#C24E0C]"
                           />
 
                           <span className="h-16 w-20 shrink-0 overflow-hidden rounded-md bg-surface">
@@ -226,7 +231,7 @@ export default async function CollectPage({
                               <span className="text-xs text-neutral-500">
                                 {KIND_LABEL[place.kind] ?? place.kind}
                                 {place.visitMinutes
-                                  ? ` · ${(place.visitMinutes / 60).toFixed(1).replace(/\.0$/, "")}h`
+                                  ? `, ${(place.visitMinutes / 60).toFixed(1).replace(/\.0$/, "")} h`
                                   : ""}
                               </span>
                               {/* The traveller chose this place; the planner ran
@@ -234,7 +239,7 @@ export default async function CollectPage({
                                   itinerary missed it, never that they did — the
                                   shortfall is ours, and they may well have gone. */}
                               {!scheduled.has(place.id) && (
-                                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] uppercase tracking-wide text-neutral-600">
+                                <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] text-neutral-600 font-semibold">
                                   Not on your itinerary
                                 </span>
                               )}
@@ -246,7 +251,7 @@ export default async function CollectPage({
                             )}
                             {acts.length > 0 && (
                               <span className="mt-1.5 block text-xs text-clay">
-                                {acts.map((a) => a.name).join(" · ")}
+                                {acts.map((a) => a.name).join(", ")}
                               </span>
                             )}
                           </span>
@@ -267,7 +272,7 @@ export default async function CollectPage({
                             name="collectible"
                             value={item.id}
                             defaultChecked={progress.collectibles.has(item.id)}
-                            className="mt-1 h-4 w-4 accent-[#C67139]"
+                            className="mt-1 h-4 w-4 accent-[#C24E0C]"
                           />
                           <span>
                             <span className="text-sm text-neutral-600">
@@ -431,6 +436,7 @@ export default async function CollectPage({
           </section>
         )}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

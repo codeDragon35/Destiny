@@ -65,7 +65,7 @@ export default async function PassportIndexPage() {
                         {trip.days} days in {trip.countryName}
                       </span>
                       <span className="mt-0.5 block text-xs text-neutral-600">
-                        {trip.visited} visited · {trip.collected} collected
+                        {trip.visited} visited, {trip.collected} collected
                       </span>
                     </span>
                   </span>

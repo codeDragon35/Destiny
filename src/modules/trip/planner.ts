@@ -24,6 +24,11 @@ export type PlannedDay = {
   travel?: TravelLeg;
   /** A day that exists only to get the traveller home. */
   isReturn?: boolean;
+  /**
+   * A day in this city with nothing scheduled, because the traveller asked for
+   * more days than their chosen places need. Theirs to work, rest or explore.
+   */
+  free?: boolean;
   /** A short journey home tacked onto the last day rather than taking one. */
   returnLeg?: TravelLeg;
 };
@@ -388,16 +393,39 @@ export function planTrip({
     allocation.delete(dropped.citySlug);
     spare = days - visitable.length - countTravelDays(visitable) - originLegDays(visitable);
   }
+  // First spread the chosen places out, up to a day each.
   for (let i = 0; spare > 0; i = (i + 1) % visitable.length) {
     const city = visitable[i];
     const used = allocation.get(city.citySlug) ?? 0;
-    // Never allocate more days than a city has places to fill.
     if (used < city.ranked.length) {
       allocation.set(city.citySlug, used + 1);
       spare--;
     } else if (visitable.every((c) => (allocation.get(c.citySlug) ?? 0) >= c.ranked.length)) {
       break;
     }
+  }
+  // Days left over are still the traveller's: how long a trip lasts is their
+  // decision, not a function of how many places they ticked. Two places and a
+  // week in Himachal means a week in Himachal — this used to return a two-day
+  // trip and blame the data for the rest. The extra days become free days,
+  // given first to the cities that best match what they came for.
+  // Each extra day goes to the city with the highest relevance per extra day
+  // it already has (D'Hondt): equal matches alternate, a far better match
+  // takes most of them. Ties keep route order.
+  const extra = new Map<string, number>();
+  while (spare > 0) {
+    let best = visitable[0];
+    let bestScore = -Infinity;
+    for (const c of visitable) {
+      const score = Math.max(1, c.relevance) / ((extra.get(c.citySlug) ?? 0) + 1);
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    extra.set(best.citySlug, (extra.get(best.citySlug) ?? 0) + 1);
+    allocation.set(best.citySlug, (allocation.get(best.citySlug) ?? 0) + 1);
+    spare--;
   }
 
   const plan: PlannedDay[] = [];
@@ -432,10 +460,21 @@ export function planTrip({
       }
     }
 
-    for (let d = 0; d < cityDays && queue.length > 0; d++) {
-      const places: PlannedPlace[] = [];
+    for (let d = 0; d < cityDays; d++) {
       // A shorter journey lands on the first day here and eats into it.
       const arriving = d === 0 && leg !== null && !leg.fullDay;
+      if (queue.length === 0) {
+        // Everything chosen here is seen; the rest of the stay is theirs.
+        plan.push({
+          day: dayNumber++,
+          cityName: city.cityName,
+          places: [],
+          free: true,
+          ...(arriving ? { travel: leg as TravelLeg } : {}),
+        });
+        continue;
+      }
+      const places: PlannedPlace[] = [];
       let minutes = arriving ? Math.round(leg.hours * 60) : 0;
       // Leave the tail of the queue for this city's remaining days.
       const isLastDayHere = d === cityDays - 1;

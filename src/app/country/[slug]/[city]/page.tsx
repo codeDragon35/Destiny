@@ -1,7 +1,9 @@
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
 import { notFound } from "next/navigation";
 import Hero from "@/components/Hero";
 import Reveal from "@/components/Reveal";
+import PhotoFallback from "@/components/PhotoFallback";
 import {
   getCityBySlug,
   getCountryBySlug,
@@ -69,7 +71,9 @@ export default async function CityPage({
   const totalHours = places.reduce((n, p) => n + (p.visitMinutes ?? 0), 0) / 60;
 
   return (
-    <main className="relative min-h-dvh bg-paper">
+    <div className="flex min-h-dvh bg-paper">
+      <Sidebar />
+      <main className="relative min-w-0 flex-1">
       <Hero
         title={city.name}
         summary={city.summary}
@@ -84,9 +88,10 @@ export default async function CityPage({
               <span aria-hidden>←</span> {country.name}
             </Link>
             <div className="mt-6 flex items-center gap-3 text-sm text-neutral-600">
-              <span>{places.length} places</span>
-              <span className="h-px w-8 bg-clay/50" />
-              <span>≈{Math.round(totalHours)}h to see it all</span>
+              <span>
+                {places.length} {places.length === 1 ? "place" : "places"}, about{" "}
+                {Math.round(totalHours)} hours to see them all
+              </span>
             </div>
           </div>
         }
@@ -94,13 +99,10 @@ export default async function CityPage({
 
       <section className="mx-auto max-w-6xl px-6 py-20 sm:px-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className={`flex items-center gap-4 text-xs uppercase tracking-[0.35em] ${accent.text}`}>
-            What to see
-            <span className={`h-px w-16 ${accent.rule}`} />
-          </h2>
+          <h2 className="text-3xl font-extrabold text-ink">What to see</h2>
           <Link
             href={`/country/${country.slug}/plan?city=${city.slug}`}
-            className="rounded-full px-6 py-2.5 font-display text-sm text-cream shadow-sm transition hover:opacity-90"
+            className="rounded-md px-6 py-3 text-base font-bold text-white shadow-md transition hover:opacity-90"
             style={{ backgroundColor: accent.hex }}
           >
             Plan a trip here
@@ -125,7 +127,7 @@ export default async function CityPage({
                         className="washed h-full w-full object-cover transition duration-700 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="h-full w-full bg-gradient-to-br from-cream via-paper to-cream" />
+                      <PhotoFallback />
                     )}
                     <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-cream to-transparent" />
                     <span
@@ -157,7 +159,7 @@ export default async function CityPage({
 
       {events.length > 0 && (
         <section className="mx-auto max-w-6xl px-6 pb-4 sm:px-10">
-          <h2 className="text-xs uppercase tracking-[0.35em] text-accent-600">While you&apos;re there</h2>
+          <h2 className="text-2xl font-extrabold text-ink">While you&apos;re there</h2>
           <p className="mt-3 max-w-xl text-sm text-neutral-600">
             Festivals and seasons worth timing a visit around.
           </p>
@@ -170,7 +172,7 @@ export default async function CityPage({
                   <Sparkles />
                   <div className="relative">
                     <div className="flex flex-wrap items-baseline gap-x-3">
-                      <span className={`text-xs uppercase tracking-[0.2em] ${eventTone(ev.name).text}`}>
+                      <span className={`text-xs ${eventTone(ev.name).text} font-semibold`}>
                         {formatRange(ev.startMonth, ev.endMonth)}
                       </span>
                       <span className="text-xs text-neutral-600/70">{ev.placeName}</span>
@@ -191,7 +193,7 @@ export default async function CityPage({
 
       {collectibles.length > 0 && (
         <section className="mx-auto max-w-6xl px-6 pb-24 sm:px-10">
-          <h2 className="text-xs uppercase tracking-[0.35em] text-clay">Don&apos;t miss</h2>
+          <h2 className="text-2xl font-extrabold text-ink">Don&apos;t miss</h2>
           <p className="mt-3 max-w-xl text-sm text-neutral-600">
             Stamps, passports and collectibles you can only pick up here.
           </p>
@@ -204,6 +206,7 @@ export default async function CityPage({
           </div>
         </section>
       )}
-    </main>
+      </main>
+    </div>
   );
 }

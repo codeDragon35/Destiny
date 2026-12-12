@@ -4,29 +4,22 @@ import type { PracticalInfo as Info } from "@/lib/practical";
 export default function PracticalInfo({
   info,
   countryName,
-  accentText,
-  accentRule,
 }: {
   info: Info;
   countryName: string;
-  accentText: string;
-  accentRule: string;
 }) {
   return (
     <div className="mt-16">
-      <h3 className={`flex items-center gap-4 text-xs uppercase tracking-[0.35em] ${accentText}`}>
-        Before you go
-        <span className={`h-px w-16 ${accentRule}`} />
-      </h3>
+      <h3 className="text-2xl font-extrabold text-ink">Before you go</h3>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm sm:col-span-2">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">Money</p>
+          <p className="text-[11px] text-neutral-600 font-semibold">Money</p>
           <p className="mt-2 text-sm text-forest">{info.currency}</p>
         </div>
 
         <div className="rounded-md border border-clay/25 bg-accent-100 p-5 shadow-sm">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">Emergency</p>
+          <p className="text-[11px] text-neutral-600 font-semibold">Emergency</p>
           <ul className="mt-2 space-y-1">
             {info.emergency.map((e) => (
               <li key={e.number} className="flex items-baseline justify-between gap-3 text-sm">
@@ -40,13 +33,13 @@ export default function PracticalInfo({
         </div>
 
         <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">Power & roads</p>
+          <p className="text-[11px] text-neutral-600 font-semibold">Power & roads</p>
           <p className="mt-2 text-sm text-forest">{info.plugs}</p>
           <p className="mt-1 text-sm text-neutral-700">Traffic drives on the {info.drives}.</p>
         </div>
 
         <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm sm:col-span-2">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">Visas</p>
+          <p className="text-[11px] text-neutral-600 font-semibold">Visas</p>
           <p className="mt-2 text-sm text-neutral-700">
             Rules depend on your nationality and change often, so check the official source for{" "}
             {countryName}:
@@ -62,7 +55,7 @@ export default function PracticalInfo({
         </div>
 
         <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm sm:col-span-2">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">Good to know</p>
+          <p className="text-[11px] text-neutral-600 font-semibold">Good to know</p>
           <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-neutral-700">
             {info.tips.map((t) => (
               <li key={t}>{t}</li>

@@ -38,7 +38,7 @@ export default async function CandidatesPage() {
 
   return (
     <main className="min-h-dvh bg-paper px-6 py-12 sm:px-10">
-      <p className="text-xs uppercase tracking-[0.18em] text-clay">Moderation</p>
+      <p className="text-xs text-clay font-semibold">Moderation</p>
       <h1 className="mt-2 font-display text-4xl text-forest">Reported places</h1>
       <p className="mt-3 max-w-2xl text-sm text-neutral-700">
         Ordered by how many different travellers reported the same spot. Promoting marks it for
@@ -54,7 +54,7 @@ export default async function CandidatesPage() {
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h2 className="font-display text-xl text-forest">{c.names.join(" / ")}</h2>
                 <span className="text-xs text-neutral-600">
-                  {c.reporters} traveller{c.reporters === 1 ? "" : "s"} · {c.reports} report
+                  {c.reporters} traveller{c.reporters === 1 ? "" : "s"}, {c.reports} report
                   {c.reports === 1 ? "" : "s"}
                 </span>
               </div>
@@ -70,8 +70,7 @@ export default async function CandidatesPage() {
                   </a>
                   {c.nearestPlace && (
                     <span className="text-neutral-500">
-                      {" "}
-                      · {c.nearestKm} km from {c.nearestPlace}
+                      , {c.nearestKm} km from {c.nearestPlace}
                       {c.nearestKm !== null && c.nearestKm < 0.5 ? " — may already be listed" : ""}
                     </span>
                   )}

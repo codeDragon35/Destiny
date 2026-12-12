@@ -1,52 +1,18 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-
-/** Fades and lifts children into view on scroll. Progressive enhancement only. */
+/**
+ * Layout wrapper kept for the lists that use it. It used to hide anything that
+ * started below the fold and fade it in on scroll — and when the observer never
+ * fired (short pages, some window sizes) the content stayed invisible: a city
+ * page showing two of its three places. Content is now always visible; the
+ * route line and photography carry the page instead of per-card motion.
+ */
 export default function Reveal({
   children,
-  delay = 0,
   className = "",
 }: {
   children: React.ReactNode;
+  /** Ignored; kept so existing callers need no change. */
   delay?: number;
   className?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // Visible by default so content still renders if JS never runs.
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    // Only animate what starts below the fold; anything already visible would flicker.
-    if (el.getBoundingClientRect().top < window.innerHeight - 40) return;
-    setHidden(true);
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setHidden(false);
-          io.disconnect();
-        }
-      },
-      { rootMargin: "-40px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={`${className} motion-safe:transition-all motion-safe:duration-700 motion-safe:ease-out ${
-        hidden ? "opacity-0 motion-safe:translate-y-6" : "opacity-100 translate-y-0"
-      }`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
+  return <div className={className}>{children}</div>;
 }

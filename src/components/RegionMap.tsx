@@ -166,7 +166,7 @@ export default function RegionMap({
                     ? "rgba(122,138,94,0.55)"
                     : "rgba(192,182,165,0.28)"
               }
-              stroke={isHovered ? "#173F35" : "rgba(23,63,53,0.35)"}
+              stroke={isHovered ? "#123F7A" : "rgba(18,63,122,0.35)"}
               strokeWidth={isHovered ? 1.6 : 0.6}
               onPointerEnter={() => setHovered(path.slug)}
               onClick={() => {
@@ -212,7 +212,7 @@ export default function RegionMap({
             >
               <circle r={9} fill={accentHex} opacity={0.18} />
               <circle r={4.5} fill={accentHex} />
-              <circle r={2} fill="#FFF9ED" opacity={0.9} />
+              <circle r={2} fill="#FFFFFF" opacity={0.9} />
             </g>
           </g>
         )}
@@ -231,14 +231,14 @@ export default function RegionMap({
           <p className="font-display text-base text-forest">{active?.name ?? activeName}</p>
           {active ? (
             <>
-              <p className="mt-0.5 text-[11px] uppercase tracking-wide text-neutral-500">
+              <p className="mt-0.5 text-[11px] text-neutral-500 font-semibold">
                 {active.kind}
               </p>
               {active.placeCount > 0 ? (
                 <>
                   {active.highlights.length > 0 && (
                     <p className="mt-2 text-sm leading-snug text-neutral-700">
-                      {active.highlights.join(" · ")}
+                      {active.highlights.join(", ")}
                     </p>
                   )}
                   <p className="mt-2 text-xs text-neutral-500">

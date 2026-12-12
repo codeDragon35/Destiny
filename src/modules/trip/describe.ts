@@ -68,10 +68,16 @@ export function parseBudget(text: string): number | null {
     if (u.startsWith("la") || u === "l") return Math.round(n * 1e5);
     return Math.round(n * 1e3);
   }
-  const plain = t.match(/(?:₹|rs\.?|inr|rupees?)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupees|inr)\b/);
+  const plain = t.match(/(?:₹|rs\.?|inr|rupees?)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupees|inr|rs\.?)(?![a-z])/);
   if (plain) return Math.round(Number(plain[1] ?? plain[2]));
-  const budget = t.match(/budget\s*(?:of|is|:|around|about|under|up to)?\s*(\d{4,})/);
-  return budget ? Number(budget[1]) : null;
+  // "budget is around 20000", "20000 budget", "spend under 15000": a number of
+  // four or more digits next to a money word. Four digits keeps years and
+  // distances like "1500 km" out unless money is mentioned.
+  const near = t.match(
+    /(?:budget|spend|spending|cost|afford)\D{0,25}?(\d{4,})(?!\s*(?:km|m\b|metres|meters|ft))|(\d{4,})\s*(?:budget|to spend)\b/,
+  );
+  if (near) return Number(near[1] ?? near[2]);
+  return null;
 }
 
 /**

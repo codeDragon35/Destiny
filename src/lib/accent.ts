@@ -17,28 +17,28 @@ const ACCENTS: Record<string, Accent> = {
     border: "border-clay/40",
     bg: "bg-clay/10",
     rule: "bg-gradient-to-r from-clay/60 to-transparent",
-    hex: "#C67139",
+    hex: "#C24E0C",
   },
   crane: {
     text: "text-accent-600",
     border: "border-accent-400/50",
     bg: "bg-accent-200/50",
     rule: "bg-gradient-to-r from-accent-400/70 to-transparent",
-    hex: "#B2622D",
+    hex: "#A8410A",
   },
   peacock: {
     text: "text-leaf-700",
     border: "border-leaf-400/50",
     bg: "bg-leaf-200/50",
     rule: "bg-gradient-to-r from-leaf-500/70 to-transparent",
-    hex: "#56633F",
+    hex: "#16704A",
   },
   laurel: {
     text: "text-forest",
     border: "border-forest/40",
     bg: "bg-forest/10",
     rule: "bg-gradient-to-r from-forest/60 to-transparent",
-    hex: "#173F35",
+    hex: "#123F7A",
   },
 };
 

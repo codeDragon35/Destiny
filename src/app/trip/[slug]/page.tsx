@@ -1,10 +1,13 @@
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
+import TripNav from "@/components/TripNav";
 import { notFound } from "next/navigation";
-import Reveal from "@/components/Reveal";
 import { regionsForPlaces, tripPlaceOptions } from "@/modules/trip/queries";
 import { tripAccess } from "@/modules/trip/access";
 import TripSharing from "@/components/TripSharing";
-import { loadTripNotes } from "@/modules/trip/notes-data";
+import RouteLine from "@/components/RouteLine";
+import PhotoFallback from "@/components/PhotoFallback";
+import { ideasForFreeDays, loadTripNotes } from "@/modules/trip/notes-data";
 import { collectiblesByPlaceIds } from "@/modules/souvenir/queries";
 import {
   eventsForPlaces,
@@ -41,14 +44,6 @@ const KIND_COLOR: Record<string, string> = {
   hidden_gem: "text-clay",
 };
 
-const MODE_LABEL: Record<string, string> = {
-  flight: "Flying",
-  train: "By train",
-  bus: "By bus",
-  car: "Driving",
-  bike: "By motorbike",
-};
-
 function hours(minutes: number) {
   const h = minutes / 60;
   return Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`;
@@ -70,10 +65,15 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   const collectibleCount = [...collectibles.values()].reduce((n, list) => n + list.length, 0);
 
   const placeIds = days.flatMap((d) => d.places.map((p) => p.id));
-  const [seasons, events, tripNotes] = await Promise.all([
+  const [seasons, events, tripNotes, freeIdeas] = await Promise.all([
     seasonalityForPlaces(placeIds),
     eventsForPlaces(placeIds),
     loadTripNotes(trip),
+    ideasForFreeDays(
+      trip.countrySlug,
+      [...new Set(days.filter((d) => d.free).map((d) => d.cityName))],
+      placeIds,
+    ),
   ]);
 
   // Month of travel drives both the "bad timing" warnings and which events are catchable.
@@ -121,74 +121,60 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   ).map((p) => p.name);
 
   return (
-    <main className="relative min-h-dvh bg-paper">
+    <div className="flex min-h-dvh bg-paper">
+      <Sidebar />
+      <main className="relative min-w-0 flex-1">
       <Hero
         title={`${days.length} ${days.length === 1 ? "day" : "days"} in ${scopeLabel}`}
         photo={heroPhoto}
         seed={trip.slug}
         height="h-[42vh]"
         kicker={
-          <div className="animate-float-in">
-            <Link
-              href={`/country/${trip.countrySlug}`}
-              className="inline-flex items-center gap-2 text-sm text-neutral-600 transition hover:text-clay"
-            >
-              <span aria-hidden>←</span> {trip.countryName}
-            </Link>
-            <p className={`mt-5 text-xs uppercase tracking-[0.35em] ${accent.text}`}>Your itinerary</p>
-          </div>
+          <Link
+            href={`/country/${trip.countrySlug}`}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-white/85 transition hover:text-white"
+          >
+            <span aria-hidden>←</span> {trip.countryName}
+          </Link>
         }
       />
+      <TripNav slug={trip.slug} current="itinerary" editable={access.canEdit} />
 
-      <div className="mx-auto max-w-3xl px-6 py-12 sm:px-10">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-600">
-          <span>
-            {trip.plan.origin
-              ? [trip.plan.origin.name, ...cities, trip.plan.origin.name].join(" → ")
-              : cities.join(" → ")}
-          </span>
-          {trip.plan.mode && (
-            <>
-              <span className="text-neutral-600/40">·</span>
-              <span className="text-neutral-700">{MODE_LABEL[trip.plan.mode]}</span>
-            </>
-          )}
-          <span className="text-neutral-600/40">·</span>
-          <span>
-            {totalPlaces} {totalPlaces === 1 ? "place" : "places"}
-          </span>
-          {collectibleCount > 0 && (
-            <>
-              <span className="text-neutral-600/40">·</span>
-              <span className="text-clay">{collectibleCount} to collect</span>
-            </>
-          )}
-          {trip.startDate && (
-            <>
-              <span className="text-neutral-600/40">·</span>
-              <span className="text-neutral-700">
-                {new Date(trip.startDate).toLocaleDateString("en-GB", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                  timeZone: "UTC",
-                })}
-              </span>
-            </>
-          )}
-          {trip.dietary && (
-            <>
-              <span className="text-neutral-600/40">·</span>
-              <span className="text-accent-600">{trip.dietary}</span>
-            </>
-          )}
-          {trip.budget && (
-            <>
-              <span className="text-neutral-600/40">·</span>
-              <span className="text-clay">Budget {trip.budget.toLocaleString()}</span>
-            </>
-          )}
-        </div>
+      <div className="mx-auto max-w-5xl px-6 py-12 sm:px-10">
+        <RouteLine days={days} origin={trip.plan.origin?.name ?? null} mode={trip.plan.mode} />
+
+        <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-ink/10 py-5 text-sm sm:grid-cols-4">
+          <div>
+            <dt className="text-neutral-600">Leaving</dt>
+            <dd className="font-semibold text-ink">
+              {trip.startDate
+                ? new Date(trip.startDate).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  })
+                : "Date not set"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-neutral-600">Seeing</dt>
+            <dd className="font-semibold text-ink">
+              {totalPlaces} {totalPlaces === 1 ? "place" : "places"}
+              {collectibleCount > 0 ? `, ${collectibleCount} to collect` : ""}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-neutral-600">Budget</dt>
+            <dd className="font-semibold text-ink">
+              {trip.budget ? `₹${trip.budget.toLocaleString("en-IN")}` : "Not set"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-neutral-600">Food</dt>
+            <dd className="font-semibold capitalize text-ink">{trip.dietary ?? "Anything"}</dd>
+          </div>
+        </dl>
 
         {/* Name what was dropped. "Not enough places" was misleading when the
             real cause was travel eating the days, and it never said which of
@@ -240,15 +226,29 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
         {trip.plan.unfilledDays > 0 && droppedNames.length === 0 && (
           <p className="mt-6 rounded-xl border border-clay/20 bg-clay/5 px-5 py-4 text-sm text-clay/90">
-            We planned {days.length} of your {trip.days} days — we don&apos;t have enough places
-            in {trip.countryName} yet to fill the rest.
+            This plan covers {days.length} of the {trip.days} days you asked for — it was made
+            before the planner kept spare days as free days.{" "}
+            <Link
+              href={`/country/${trip.countrySlug}/plan?${new URLSearchParams({
+                days: String(trip.days),
+                ...(trip.plan.origin ? { origin: trip.plan.origin.name } : {}),
+                ...(trip.plan.mode ? { mode: trip.plan.mode } : {}),
+                ...(trip.budget ? { budget: String(trip.budget) } : {}),
+                ...(trip.dietary ? { dietary: trip.dietary } : {}),
+                ...(trip.startDate ? { start: trip.startDate } : {}),
+                ...(trip.regionSlugs?.length === 1 ? { region: trip.regionSlugs[0] } : {}),
+              })}`}
+              className="font-semibold underline underline-offset-2"
+            >
+              Plan it again at {trip.days} days
+            </Link>
           </p>
         )}
 
         {tripNotes.overview.length > 0 && (
-          <div className="mt-10 max-w-2xl rounded-md border border-ink/[0.08] bg-cream px-5 py-4 shadow-sm">
-            <p className={`text-[11px] uppercase tracking-[0.16em] ${accent.text}`}>At a glance</p>
-            <ul className="mt-2 space-y-1.5 text-forest">
+          <div className="mt-10 max-w-3xl border-l-[5px] border-forest pl-5">
+            <h2 className="text-xl font-extrabold text-forest">At a glance</h2>
+            <ul className="mt-2 space-y-1.5 text-ink">
               {tripNotes.overview.map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -258,14 +258,16 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
         {narrative?.overview && (
           <div className="mt-10 max-w-2xl rounded-md border border-leaf-300 bg-leaf-100 px-5 py-4">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+            <p className="text-[11px] text-leaf-700 font-semibold">
               About this route · written by AI from your plan
             </p>
             <p className="mt-2 text-forest">{narrative.overview}</p>
           </div>
         )}
 
-        <ol className="mt-14 space-y-5">
+        {/* The days as stations on one line: solid for sightseeing, hollow
+            for travel and free days. */}
+        <ol className="relative mt-14 space-y-5 before:absolute before:bottom-8 before:left-[12px] before:top-8 before:w-[5px] before:bg-forest before:content-['']">
           {days.map((day, i) => {
             const minutes = day.places.reduce((n, p) => n + (p.visitMinutes ?? 120), 0);
             const dayNote = narrative?.days.find((d) => d.day === day.day)?.note;
@@ -276,16 +278,22 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                 ? narrative?.food.find((f) => f.cityName === day.cityName)?.tip
                 : undefined;
             return (
-              <Reveal key={day.day} delay={i * 60}>
-                <li className="overflow-hidden rounded-2xl border border-ink/[0.08] bg-cream">
-                  <div className="flex items-baseline justify-between gap-4 border-b border-ink/[0.08] px-6 py-4">
-                    <div className="flex items-baseline gap-4">
-                      <span className={`text-xs uppercase tracking-[0.25em] ${accent.text}`}>
-                        Day {day.day}
-                      </span>
-                      <span className="text-lg text-forest">{day.cityName}</span>
+              <li key={day.day} className="relative pl-11">
+                <span
+                  aria-hidden
+                  className={`absolute left-[2.5px] top-[18px] h-6 w-6 rounded-full border-[3px] border-forest ${
+                    day.places.length > 0 ? "bg-clay" : "bg-paper"
+                  }`}
+                />
+                <div className="overflow-hidden rounded-lg border border-ink/10 bg-white shadow-sm">
+                  <div className="flex items-baseline justify-between gap-4 border-b border-ink/10 px-6 py-4">
+                    <div className="flex items-baseline gap-3">
+                      <span className="text-sm font-bold text-forest">Day {day.day}</span>
+                      <span className="text-xl font-extrabold text-ink">{day.cityName}</span>
                     </div>
-                    <span className="text-sm text-neutral-600">{hours(minutes)}</span>
+                    <span className="text-sm text-neutral-600">
+                      {day.free ? "Free" : day.places.length === 0 && day.travel ? "Travel" : hours(minutes)}
+                    </span>
                   </div>
 
                   {/* Getting there is part of the day, and a long leg is the
@@ -306,7 +314,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                           : `Travel from ${day.travel.fromCityName} to ${day.travel.toCityName}`}
                       </span>
                       <span className="text-xs text-neutral-600">
-                        ≈{day.travel.km} km · {day.travel.hours}h
+                        about {day.travel.km} km, {day.travel.hours} h
                       </span>
                       {day.travel.fullDay && (
                         <span className="w-full text-xs text-clay/90">
@@ -323,7 +331,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                       <span aria-hidden>⌂</span>
                       <span>Home to {day.returnLeg.toCityName} afterwards</span>
                       <span className="text-xs text-neutral-600">
-                        ≈{day.returnLeg.km} km · {day.returnLeg.hours}h
+                        about {day.returnLeg.km} km, {day.returnLeg.hours} h
                       </span>
                     </div>
                   )}
@@ -352,7 +360,27 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                   )}
 
                   <ul className="divide-y divide-ink/10">
-                    {day.places.length === 0 && !day.travel && (
+                    {day.free && (
+                      <li className="px-6 py-4 text-sm">
+                        <p className="text-forest">
+                          A free day in {day.cityName} — yours to work, rest or explore.
+                        </p>
+                        {(freeIdeas.get(day.cityName) ?? []).length > 0 &&
+                          days.findIndex((d) => d.free && d.cityName === day.cityName) === i && (
+                            <div className="mt-2 text-neutral-700">
+                              <span className="text-neutral-600">Within a day trip, if you want more: </span>
+                              {(freeIdeas.get(day.cityName) ?? [])
+                                .map((idea) =>
+                                  idea.cityName === day.cityName
+                                    ? idea.name
+                                    : `${idea.name} (${idea.cityName}, ${idea.km} km)`,
+                                )
+                                .join(", ")}
+                            </div>
+                          )}
+                      </li>
+                    )}
+                    {day.places.length === 0 && !day.travel && !day.free && (
                       <li className="px-6 py-4 text-sm text-neutral-600">
                         Nothing scheduled — a day to yourself.
                       </li>
@@ -367,7 +395,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                               className="washed h-full w-full object-cover"
                             />
                           ) : (
-                            <div className="h-full w-full bg-gradient-to-br from-paper to-cream" />
+                            <PhotoFallback />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -427,7 +455,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                               <span className="text-xs text-neutral-600">
                                 {(act.minutes / 60).toFixed(1).replace(/\.0$/, "")}h ·{" "}
                                 {act.effort}
-                                {act.cost ? ` · ₹${act.cost.toLocaleString("en-IN")}` : " · free"}
+                                {act.cost ? `, ₹${act.cost.toLocaleString("en-IN")}` : ", free"}
                               </span>
                             </p>
                             {act.summary && (
@@ -455,8 +483,8 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                       </li>
                     ))}
                   </ul>
-                </li>
-              </Reveal>
+                </div>
+              </li>
             );
           })}
         </ol>
@@ -494,6 +522,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
         {isOwner && <TripSharing slug={trip.slug} tripId={trip.id} />}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -131,7 +131,7 @@ export default function JourneyMap({
         <path
           d={outline}
           fill="#CCDBB2"
-          stroke="#173F35"
+          stroke="#123F7A"
           strokeWidth={stroke}
           opacity={0.9}
           vectorEffect="non-scaling-stroke"
@@ -141,7 +141,7 @@ export default function JourneyMap({
           <polyline
             points={points.map((p) => p.xy.join(",")).join(" ")}
             fill="none"
-            stroke="#C67139"
+            stroke="#C24E0C"
             strokeWidth={2}
             strokeLinecap="round"
             strokeDasharray="7 6"
@@ -165,14 +165,14 @@ export default function JourneyMap({
           return (
           <g key={p.name}>
             {p.visited && (
-              <circle cx={p.xy[0]} cy={p.xy[1]} r={markerR * 2} fill="#C67139" opacity={0.18} />
+              <circle cx={p.xy[0]} cy={p.xy[1]} r={markerR * 2} fill="#C24E0C" opacity={0.18} />
             )}
             <circle
               cx={p.xy[0]}
               cy={p.xy[1]}
               r={markerR}
-              fill={p.visited ? "#C67139" : "#FFF9ED"}
-              stroke={p.visited ? "#C67139" : "#173F35"}
+              fill={p.visited ? "#C24E0C" : "#FFFFFF"}
+              stroke={p.visited ? "#C24E0C" : "#123F7A"}
               strokeWidth={2}
               vectorEffect="non-scaling-stroke"
             />
@@ -182,7 +182,7 @@ export default function JourneyMap({
                 y1={p.xy[1] + (above ? -markerR : markerR)}
                 x2={p.xy[0]}
                 y2={above ? labelY + fontSize * 0.3 : labelY - fontSize}
-                stroke="#173F35"
+                stroke="#123F7A"
                 strokeWidth={1}
                 opacity={0.35}
                 vectorEffect="non-scaling-stroke"

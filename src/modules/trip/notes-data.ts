@@ -35,3 +35,47 @@ export async function loadTripNotes(trip: SavedTrip): Promise<TripNotes> {
     collectibleCount: [...collectibles.values()].reduce((n, list) => n + list.length, 0),
   });
 }
+
+export type NearbyIdea = { name: string; kind: string; cityName: string; km: number };
+
+/**
+ * Seeded places within a day trip (60 km) of each free-day city that the
+ * traveller did not pick, nearest first — suggestions for a free day, not
+ * additions to the plan.
+ */
+export async function ideasForFreeDays(
+  countrySlug: string,
+  cityNames: string[],
+  excludePlaceIds: string[],
+): Promise<Map<string, NearbyIdea[]>> {
+  const ideas = new Map<string, NearbyIdea[]>();
+  if (cityNames.length === 0) return ideas;
+  const exclude = excludePlaceIds.length
+    ? sql`AND NOT (p.id = ANY(${sql`ARRAY[${sql.join(excludePlaceIds.map((id) => sql`${id}::uuid`), sql`, `)}]`}))`
+    : sql``;
+  const rows = await db.execute<NearbyIdea & { forCity: string }>(sql`
+    SELECT * FROM (
+      SELECT
+        base.name AS "forCity",
+        p.name,
+        p.kind,
+        pc.name AS "cityName",
+        round((ST_Distance(p.location::geography, base.location::geography) / 1000)::numeric)::int AS km,
+        row_number() OVER (
+          PARTITION BY base.id
+          ORDER BY ST_Distance(p.location::geography, base.location::geography)
+        ) AS n
+      FROM cities base
+      JOIN countries c ON c.id = base.country_id AND c.slug = ${countrySlug}
+      JOIN places p ON ST_DWithin(p.location::geography, base.location::geography, 60000)
+      JOIN cities pc ON pc.id = p.city_id
+      WHERE base.name = ANY(${sql`ARRAY[${sql.join(cityNames.map((n) => sql`${n}`), sql`, `)}]::text[]`})
+        ${exclude}
+    ) ranked
+    WHERE n <= 4
+  `);
+  for (const r of rows) {
+    ideas.set(r.forCity, [...(ideas.get(r.forCity) ?? []), { name: r.name, kind: r.kind, cityName: r.cityName, km: r.km }]);
+  }
+  return ideas;
+}

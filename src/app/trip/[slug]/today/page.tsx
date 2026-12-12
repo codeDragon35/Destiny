@@ -6,6 +6,7 @@ import { forecastFor } from "@/modules/weather";
 import { loadTripNotes } from "@/modules/trip/notes-data";
 import { dateOfTripDay } from "@/modules/weather/forecast";
 import Sidebar from "@/components/Sidebar";
+import TripNav from "@/components/TripNav";
 import Reveal from "@/components/Reveal";
 import { tripAccess } from "@/modules/trip/access";
 import { currentDayNumber, scheduleFor } from "@/modules/trip/today";
@@ -127,21 +128,26 @@ export default async function TodayPage({
       <Sidebar />
 
       <main className="min-w-0 flex-1">
-        <header className="relative overflow-hidden bg-forest px-6 py-10 text-cream sm:px-10">
+        <header className="relative overflow-hidden bg-forest px-6 pb-10 pt-20 text-white sm:px-10">
           {hero && (
             <img
               src={hero.url}
               alt=""
-              className="washed absolute inset-0 h-full w-full object-cover opacity-25"
+              className="washed absolute inset-0 h-full w-full object-cover"
             />
           )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/10" />
           <div className="relative">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-cream/60">
-              Day {dayNumber} of {days.length} · {day.cityName}
-              {dayDate ? ` · ${dayDate}` : ""}
-              {isLive ? "" : " · preview"}
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white/90">
+              <span>
+                Day {dayNumber} of {days.length} in {day.cityName}
+                {dayDate ? `, ${dayDate}` : ""}
+              </span>
+              {!isLive && (
+                <span className="rounded-sm bg-white/20 px-2 py-0.5 text-xs">Preview</span>
+              )}
             </p>
-            <h1 className="animate-float-in mt-3 font-display text-4xl sm:text-5xl">
+            <h1 className="mt-2 text-[clamp(2.25rem,5vw,3.75rem)] font-black leading-none tracking-[-0.03em]">
               {day.places[0]?.name ?? day.cityName}
             </h1>
 
@@ -161,9 +167,19 @@ export default async function TodayPage({
             </div>
           </div>
         </header>
+        <TripNav slug={trip.slug} current="today" editable={canEdit} />
 
         <div className="grid gap-8 px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section>
+            {day.free && (
+              <div className="mb-4 rounded-md border border-leaf-300 bg-leaf-100 px-5 py-4">
+                <p className="font-display text-xl text-forest">A free day in {day.cityName}</p>
+                <p className="mt-1 text-sm text-neutral-700">
+                  Nothing is scheduled — work, rest, or explore. Your itinerary lists places within a
+                  day trip if you want more.
+                </p>
+              </div>
+            )}
             {todaysNotes.length > 0 && (
               <ul className="mb-4 space-y-1.5 rounded-md border border-ink/[0.08] bg-cream px-5 py-4 text-sm text-neutral-700 shadow-sm">
                 {todaysNotes.map((n) => (
@@ -271,8 +287,8 @@ export default async function TodayPage({
           <aside className="space-y-4">
             {weather && (
               <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
-                <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
-                  Weather · {day.cityName}
+                <p className="text-[11px] text-neutral-600 font-semibold">
+                  Weather in {day.cityName}
                 </p>
                 <p className="mt-2 font-display text-2xl text-forest">
                   {weather.max}° <span className="text-base text-neutral-500">/ {weather.min}°</span>
@@ -280,7 +296,7 @@ export default async function TodayPage({
                 <p className="text-sm text-neutral-700">
                   {weather.label}
                   {weather.rainChance !== null && weather.rainChance > 0
-                    ? ` · ${weather.rainChance}% chance of rain`
+                    ? `, ${weather.rainChance}% chance of rain`
                     : ""}
                 </p>
                 {weather.warning && (
@@ -293,7 +309,7 @@ export default async function TodayPage({
             )}
 
             <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+              <p className="text-[11px] text-neutral-600 font-semibold">
                 Spent so far
               </p>
               <p className="mt-2 font-display text-2xl text-forest">
@@ -331,7 +347,7 @@ export default async function TodayPage({
 
               {todaysExpenses.length > 0 && (
                 <div className="mt-4 border-t border-ink/[0.06] pt-3">
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+                  <p className="text-[11px] text-neutral-600 font-semibold">
                     Day {dayNumber}
                   </p>
                   <ul className="mt-2 space-y-1.5 text-sm">
@@ -410,7 +426,7 @@ export default async function TodayPage({
             </div>
 
             <div className="rounded-md border border-leaf-300 bg-leaf-100 p-5">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+              <p className="text-[11px] text-leaf-700 font-semibold">
                 Collected today
               </p>
               {todaysMemories.length === 0 ? (
@@ -448,7 +464,7 @@ export default async function TodayPage({
             </div>
 
             <div className="rounded-md border border-ink/[0.08] bg-cream p-5 shadow-sm">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-600">
+              <p className="text-[11px] text-neutral-600 font-semibold">
                 Journey progress
               </p>
               <p className="mt-2 font-display text-2xl text-forest">

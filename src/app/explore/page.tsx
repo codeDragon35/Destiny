@@ -98,7 +98,7 @@ export default async function ExplorePage() {
             </div>
 
             <div className="mt-10 flex items-baseline justify-between">
-              <h2 className="text-xs uppercase tracking-[0.18em] text-neutral-600">
+              <h2 className="text-xs text-neutral-600 font-semibold">
                 Hidden places near your taste
               </h2>
               <Link href="/explore/map" className="text-xs text-clay hover:underline">
@@ -113,7 +113,7 @@ export default async function ExplorePage() {
                     href={`/country/${place.countrySlug}/${place.citySlug}`}
                     className="block h-full rounded-md border border-leaf-300 bg-leaf-100 p-5 transition hover:border-leaf-500"
                   >
-                    <p className="text-[11px] uppercase tracking-wide text-leaf-700">
+                    <p className="text-[11px] text-leaf-700 font-semibold">
                       {place.cityName} · hidden
                     </p>
                     <h3 className="mt-1 font-display text-xl text-forest">{place.name}</h3>
@@ -128,7 +128,7 @@ export default async function ExplorePage() {
 
           <aside className="space-y-4">
             <div className="rounded-md bg-forest p-5 text-cream shadow-md">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-cream/60">
+              <p className="text-[11px] text-cream/60 font-semibold">
                 Continue planning
               </p>
               {draft ? (
@@ -137,7 +137,7 @@ export default async function ExplorePage() {
                     {draft.countryName}, {draft.days} days
                   </p>
                   <p className="mt-1 text-xs text-cream/60">
-                    Draft · {draft.visited} of {draft.totalPlaces} days done
+                    Draft: {draft.visited} of {draft.totalPlaces} days done
                   </p>
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-cream/15">
                     <div
@@ -170,7 +170,7 @@ export default async function ExplorePage() {
             </div>
 
             <div className="rounded-md border border-leaf-300 bg-leaf-100 p-5">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+              <p className="text-[11px] text-leaf-700 font-semibold">
                 Your passport
               </p>
               <p className="mt-2 font-display text-4xl text-forest">{passport.stamps}</p>

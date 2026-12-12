@@ -79,7 +79,7 @@ export default function ModePicker({
     <fieldset ref={root} className="mt-6">
       <legend className="text-xs text-neutral-600">How are you travelling?</legend>
       <p className="mt-1 text-[11px] text-neutral-500">
-        It changes the plan — the days below are what this trip needs each way.
+        It changes the plan — the days below are the least each way needs.
       </p>
 
       <div className="mt-2 flex flex-wrap gap-2">
@@ -119,9 +119,10 @@ export default function ModePicker({
 
       {selected && byMode.get(selected) != null && (
         <p className="mt-2 text-[11px] text-neutral-600">
-          By {MODES.find((m) => m.value === selected)?.label.toLowerCase()}, this trip needs{" "}
+          By {MODES.find((m) => m.value === selected)?.label.toLowerCase()}, seeing these places
+          takes at least{" "}
           <strong className="font-medium text-forest">{byMode.get(selected)} days</strong>{" "}
-          including getting there and home. Set the days above to match.
+          including getting there and home. Ask for more and the extra days become free days.
         </p>
       )}
     </fieldset>

@@ -38,9 +38,9 @@ const hoursText = (h: number) => {
   return `${rounded % 1 === 0 ? rounded : rounded.toFixed(1)} hour${rounded === 1 ? "" : "s"}`;
 };
 
-/** "5-hour", "2.5-hour" — the form that goes before a noun. */
+/** "5-hour", "4.7-hour" — the form before a noun, matching the leg's own figure. */
 const hourAdjective = (h: number) => {
-  const rounded = Math.round(h * 2) / 2;
+  const rounded = Math.round(h * 10) / 10;
   return `${rounded % 1 === 0 ? rounded : rounded.toFixed(1)}-hour`;
 };
 
@@ -120,6 +120,13 @@ export function buildTripNotes(input: NotesInput): TripNotes {
     const ends = input.origin ? `, starting and ending in ${input.origin}` : "";
     overview.push(
       `${days.length} day${days.length === 1 ? "" : "s"}: ${route.join(" → ")}${ends}.`,
+    );
+  }
+
+  const freeDays = days.filter((d) => d.free).length;
+  if (freeDays > 0) {
+    overview.push(
+      `${freeDays} free day${freeDays === 1 ? "" : "s"} with nothing scheduled — to work, rest, or explore nearby.`,
     );
   }
 

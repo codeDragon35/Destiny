@@ -57,6 +57,13 @@ describe("parseBudget", () => {
     ["Rs. 75,000", 75000],
     ["₹2,50,000", 250000],
     ["budget of 60000", 60000],
+    ["my budget is around 20,000", 20000],
+    ["budget: approximately 20000", 20000],
+    ["20000 rs", 20000],
+    ["20,000 budget", 20000],
+    ["we can spend under 15000", 15000],
+    ["going in 2027 for a week", null],
+    ["budget trip, 1500 km by bike", null],
     ["10 days, 3 cities", null],
     ["a 50 km hike", null],
   ])("%s → %s", (text, rupees) => expect(parseBudget(text)).toBe(rupees));

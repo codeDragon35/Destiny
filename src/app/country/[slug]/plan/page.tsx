@@ -8,6 +8,7 @@ import { aiEnabled } from "@/modules/ai/client";
 import { interpretTrip } from "@/modules/ai/interpret";
 import { narrateItinerary } from "@/modules/ai/narrate";
 import { allow } from "@/modules/ratelimit";
+import BudgetInput from "@/components/BudgetInput";
 import ModePicker from "@/components/ModePicker";
 import {
   getCountryBySlug,
@@ -143,7 +144,8 @@ export default async function PlanPage({
     const interests = picked.length > 0 ? picked : (["culture"] as Interest[]);
     const dietary = (formData.get("dietary") as string)?.trim() || null;
     const startDate = (formData.get("startDate") as string)?.trim() || null;
-    const budgetRaw = Number(formData.get("budget"));
+    // The field shows "20,000"; keep only the digits.
+    const budgetRaw = Number(String(formData.get("budget") ?? "").replace(/[^\d]/g, ""));
     const budget = Number.isFinite(budgetRaw) && budgetRaw > 0 ? Math.round(budgetRaw) : null;
 
     const chosenPlaces = formData.getAll("place").map(String);
@@ -272,8 +274,7 @@ export default async function PlanPage({
           ← {country.name}
         </Link>
 
-        <p className="mt-6 text-xs uppercase tracking-[0.18em] text-clay">Plan your trip</p>
-        <h1 className="animate-float-in mt-2 font-display text-4xl text-forest sm:text-5xl">
+        <h1 className="animate-float-in mt-6 font-display text-4xl text-forest sm:text-5xl">
           {scopeName ? `What will you see in ${scopeName}?` : `Where in ${country.name} are you going?`}
         </h1>
         <p className="mt-3 max-w-xl text-neutral-700">
@@ -315,7 +316,7 @@ export default async function PlanPage({
 
         {understood && (
           <p role="status" className="mt-4 max-w-2xl rounded-md border border-leaf-300 bg-leaf-100 px-4 py-3 text-sm text-forest">
-            <span className="text-[11px] uppercase tracking-[0.16em] text-leaf-700">
+            <span className="text-[11px] text-leaf-700 font-semibold">
               {usesAi ? "What we understood (AI)" : "What we read"}
             </span>
             <br />
@@ -341,7 +342,7 @@ export default async function PlanPage({
                 <div className="mt-4 space-y-5">
                   {[...region.cities.entries()].map(([cityName, places]) => (
                     <div key={cityName}>
-                      <p className="text-xs uppercase tracking-wide text-neutral-600">
+                      <p className="text-xs text-neutral-600 font-semibold">
                         {cityName}
                       </p>
                       <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -354,7 +355,7 @@ export default async function PlanPage({
                               type="checkbox"
                               name="place"
                               value={place.id}
-                              className="mt-1 h-4 w-4 accent-[#C67139]"
+                              className="mt-1 h-4 w-4 accent-[#C24E0C]"
                             />
                             <span className="min-w-0">
                               <span className="block text-sm text-forest">{place.name}</span>
@@ -368,7 +369,7 @@ export default async function PlanPage({
 
                           {(activities.get(place.id) ?? []).length > 0 && (
                             <fieldset className="mt-2 hidden space-y-1.5 group-has-[input[name=place]:checked]/place:block">
-                              <legend className="mb-1.5 text-[11px] uppercase tracking-wide text-neutral-500">
+                              <legend className="mb-1.5 text-[11px] text-neutral-500 font-semibold">
                                 How do you want to do it? Pick any, or none.
                               </legend>
                               {(activities.get(place.id) ?? []).map((act) => (
@@ -380,7 +381,7 @@ export default async function PlanPage({
                                     type="checkbox"
                                     name="activity"
                                     value={act.id}
-                                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C67139]"
+                                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C24E0C]"
                                   />
                                   <span className="min-w-0">
                                     <span className="flex flex-wrap items-baseline gap-x-2">
@@ -388,7 +389,7 @@ export default async function PlanPage({
                                       <span className="text-xs text-neutral-500">
                                         {(act.minutes / 60).toFixed(1).replace(/\.0$/, "")}h ·{" "}
                                         {act.effort}
-                                        {act.cost ? ` · ₹${act.cost.toLocaleString("en-IN")}` : ""}
+                                        {act.cost ? `, ₹${act.cost.toLocaleString("en-IN")}` : ""}
                                       </span>
                                     </span>
                                     {act.summary && (
@@ -479,15 +480,7 @@ export default async function PlanPage({
                 <label htmlFor="budget" className="block text-xs text-neutral-600">
                   Budget
                 </label>
-                <input
-                  id="budget"
-                  name="budget"
-                  type="number"
-                  min={0}
-                  defaultValue={prefill.budget ?? undefined}
-                  placeholder="100000"
-                  className="mt-1.5 w-40 rounded-md border border-ink/10 bg-paper px-3 py-2 text-ink outline-none placeholder:text-neutral-500 focus:border-clay"
-                />
+                <BudgetInput defaultValue={prefill.budget} />
               </div>
             </div>
 

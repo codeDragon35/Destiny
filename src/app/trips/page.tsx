@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { listTripsForUser } from "@/modules/trip/queries";
@@ -12,7 +13,9 @@ export default async function MyTripsPage() {
   const trips = await listTripsForUser(session.user.id);
 
   return (
-    <main className="min-h-dvh bg-paper">
+    <div className="flex min-h-dvh bg-paper">
+      <Sidebar />
+      <main className="relative min-w-0 flex-1">
       <div className="mx-auto max-w-3xl px-6 py-16 sm:px-10 sm:py-24">
         <Link href="/" className="text-sm text-neutral-600 transition hover:text-clay">
           ← Destiny
@@ -48,7 +51,7 @@ export default async function MyTripsPage() {
                         {trip.days} days in {trip.countryName}
                       </span>
                       <span className="mt-0.5 block text-xs text-neutral-600">
-                        {trip.visited} visited · {trip.collected} collected
+                        {trip.visited} visited, {trip.collected} collected
                       </span>
                     </span>
                   </span>
@@ -61,6 +64,7 @@ export default async function MyTripsPage() {
           </ul>
         )}
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

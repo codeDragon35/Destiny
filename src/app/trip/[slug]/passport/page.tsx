@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
+import TripNav from "@/components/TripNav";
 import { notFound } from "next/navigation";
 import Reveal from "@/components/Reveal";
 import { kindOf } from "@/components/CollectibleBadge";
@@ -454,7 +456,10 @@ export default async function PassportPage({
   }
 
   return (
-    <main className="min-h-dvh bg-paper">
+    <div className="flex min-h-dvh bg-paper">
+      <Sidebar />
+      <main className="relative min-w-0 flex-1">
+        <TripNav slug={slug} current="passport" />
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8 sm:py-20">
         <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
           <Link href={`/trip/${slug}`} className="text-sm text-neutral-600 transition hover:text-clay">
@@ -476,6 +481,7 @@ export default async function PassportPage({
           </Link>
         </div>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }

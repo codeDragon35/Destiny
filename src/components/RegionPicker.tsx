@@ -62,7 +62,7 @@ export default function RegionPicker({
             accentHex={accentHex}
           />
           <p className="mt-2 text-center text-[11px] text-neutral-500">
-            Hover a {kind} to see what is mapped there · click to explore
+            Hover a {kind} to see what is mapped there, then click to explore
           </p>
         </div>
       ) : (
@@ -81,7 +81,7 @@ export default function RegionPicker({
                 <span className="block truncate">{region.name}</span>
                 {region.highlights.length > 0 && (
                   <span className="mt-0.5 block truncate text-xs text-neutral-500">
-                    {region.highlights.join(" · ")}
+                    {region.highlights.join(", ")}
                   </span>
                 )}
               </span>

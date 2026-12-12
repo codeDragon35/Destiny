@@ -1,18 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import ServiceWorker from "@/components/ServiceWorker";
-import { Caprasimo, Figtree } from "next/font/google";
+import { Overpass } from "next/font/google";
 import "./globals.css";
 
-// Organic design system: Caprasimo display for headings, Figtree for body.
-const display = Caprasimo({
+// Route-map design system: Overpass, drawn from US highway signage, for
+// everything. Headings use its heavy weights; one family keeps it legible.
+const display = Overpass({
   subsets: ["latin"],
-  weight: "400",
   variable: "--font-display",
 });
 
-const sans = Figtree({
+const sans = Overpass({
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
   variable: "--font-sans",
 });
 
@@ -22,7 +21,7 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
 };
 
-export const viewport: Viewport = { themeColor: "#173F35" };
+export const viewport: Viewport = { themeColor: "#123F7A" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

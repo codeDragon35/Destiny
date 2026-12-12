@@ -6,7 +6,7 @@
   body {
     @apply bg-paper text-ink antialiased;
     font-family: var(--font-sans), system-ui, sans-serif;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.55;
   }
 
@@ -14,17 +14,26 @@
   h2,
   h3,
   h4 {
-    font-family: var(--font-display), Georgia, serif;
-    font-weight: 400;
-    line-height: 1.12;
-    letter-spacing: -0.015em;
+    font-family: var(--font-display), system-ui, sans-serif;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
   }
 }
 
 @layer components {
-  /* Photography sits on warm paper, so it is desaturated to match the ground. */
+  /* Photography is the strongest thing on a travel page: shown at full
+     colour, with only a touch of contrast so it holds up beside white. */
   .washed {
-    filter: saturate(0.6) contrast(0.85) brightness(1.1) opacity(0.94);
+    filter: saturate(1.05) contrast(1.03);
+  }
+
+  .hero-kicker,
+  .hero-kicker * {
+    color: rgb(255 255 255 / 0.9) !important;
+  }
+  .hero-kicker a:hover {
+    color: #fff !important;
   }
 
   .card {
@@ -449,5 +458,12 @@
 @media (prefers-reduced-motion: reduce) {
   .region-traveller {
     offset-distance: 0%;
+  }
+}
+
+/* Room for the phone bottom bar, on pages that show it. */
+@media (max-width: 767px) {
+  body:has(nav[aria-label="Main"]) {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
   }
 }

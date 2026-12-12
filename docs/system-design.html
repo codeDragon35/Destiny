@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Destiny system design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — an engineering design doc to be studied and explained aloud
+   IDEA the project's own Organic theme: a travel journal page holding a real architecture spec
+   PICTURE layered architecture map: browser → Next.js → modules → stores + outside services
+   COLOUR paper ground, forest ink, clay for the request path, sage for optional parts
+   TYPE Caprasimo display (the app's own) + Figtree text, JetBrains Mono for code
+   LAYOUT title + verdict across the top, full-width diagram beneath; one reading column with wide tables below; stacks under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#F5EAD8,#14201c);--card:light-dark(#FFF9ED,#1c2a25);--surface:light-dark(#EBDDC5,#24352f);--ink:light-dark(#201E1D,#EDE4D3);--muted:light-dark(#5d564f,#b3a995);--forest:light-dark(#173F35,#9fd1bf);--clay:light-dark(#B5612A,#E79A62);--sage:light-dark(#5f6e45,#b5c48f);--line:light-dark(#2f2a2433,#ede4d326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin-inline:auto}
+.read{max-width:780px}
+h1,h2,h3{font-family:Caprasimo,Georgia,serif;font-weight:400;color:var(--forest);letter-spacing:-.01em;line-height:1.1}
+h1{font-size:clamp(34px,5vw,52px);margin:0 0 14px}
+h2{font-size:clamp(26px,3.2vw,34px);margin:0 0 14px}
+h3{font-size:21px;margin:28px 0 8px}
+p{margin:0 0 14px}
+a{color:var(--clay)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+code{background:var(--surface);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.5;margin:0 0 16px}
+.lede{font-size:19px;max-width:820px;color:var(--ink)}
+.meta{color:var(--muted);font-size:14px;margin-top:6px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.toc a{font-size:14px;text-decoration:none;color:var(--forest);background:var(--card);border:1px solid var(--line);padding:5px 12px;border-radius:99px}
+.arch{display:grid;gap:10px;margin-top:26px}
+.layer{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:stretch}
+.layer>.lbl{font-weight:700;color:var(--forest);font-size:14px;padding-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:14px;flex:1 1 150px}
+.box b{display:block;color:var(--forest);font-size:14.5px}
+.box span{color:var(--muted);font-size:13px}
+.box.req{border-color:var(--clay);border-width:1.5px}
+.box.opt{border-style:dashed;border-color:var(--sage)}
+.arrow{text-align:center;color:var(--clay);font-size:13px;margin:-2px 0 -2px 162px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin-top:12px;padding-left:162px}
+.legend i{display:inline-block;width:22px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1.5px solid var(--clay)}
+.legend i.o{border:1.5px dashed var(--sage)}
+.alt{background:var(--card)}
+.scroll{overflow-x:auto;margin:0 0 18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;color:var(--forest);font-weight:700;border-bottom:2px solid var(--forest);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}
+td:first-child{font-weight:600;white-space:nowrap}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 16px}
+.steps li{counter-increment:s;position:relative;padding:0 0 12px 44px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--forest);color:var(--bg);font-weight:700;display:grid;place-items:center;font-size:14px}
+.journey{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 22px}
+.stage{background:var(--card);border-top:4px solid var(--clay);border-radius:6px;padding:12px 14px;font-size:14.5px}
+.stage b{font-family:Caprasimo,Georgia,serif;font-weight:400;font-size:20px;color:var(--forest);display:block}
+.callout{border-left:4px solid var(--clay);background:var(--card);padding:12px 16px;border-radius:0 8px 8px 0;margin:0 0 16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.qa details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-bottom:10px}
+.qa summary{cursor:pointer;font-weight:700;color:var(--forest)}
+.qa details p{margin:10px 0 0}
+ul{padding-left:20px;margin:0 0 14px}
+li{margin-bottom:5px}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--surface);color:var(--forest);margin-left:6px;vertical-align:2px}
+.tag.no{color:var(--clay)}
+@media(max-width:760px){.layer{grid-template-columns:minmax(0,1fr)}.layer>.lbl{padding-top:0}.arrow,.legend{margin-left:0;padding-left:0}.journey{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:6px 5px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <h1>Destiny — system design</h1>
+  <p class="lede">Destiny is a travel companion that takes one trip from discovery to keepsake: pick a country on a 3D globe, plan a costed multi-city route, use it day by day on the road (offline too), and turn what you saw into a digital passport. It is a <b>modular monolith</b> on Next.js and PostgreSQL + PostGIS, with a deterministic, tested trip planner at its core and every external dependency optional.</p>
+  <p class="meta">Branch <code>feature/travel-companion-expansion</code> · 4 countries, 135+ cities, ~470 places · 105 automated tests · written December 2026</p>
+  <nav class="toc" aria-label="Contents">
+   <a href="#pitch">Pitch</a><a href="#journey">Journey</a><a href="#stack">Stack</a><a href="#modules">Modules</a><a href="#data">Data model</a><a href="#planner">Planner</a><a href="#flows">Key flows</a><a href="#cross">Security &amp; ops</a><a href="#quality">Data quality</a><a href="#ai">AI</a><a href="#scale">Scaling</a><a href="#tradeoffs">Trade-offs</a><a href="#qa">Interview Q&amp;A</a>
+  </nav>
+
+  <div class="arch" role="img" aria-label="Architecture: browser and service worker call a Next.js server of React Server Component pages, server actions and route handlers; these call domain modules, which use PostgreSQL with PostGIS, optional Redis and local uploads, plus outside services Wikidata, Wikimedia Commons, Open-Meteo, SMTP and optionally Claude.">
+   <div class="layer"><div class="lbl">Client</div><div class="row">
+    <div class="box req"><b>Browser</b><span>Server-rendered React pages, small client islands (globe, mode picker)</span></div>
+    <div class="box"><b>Service worker</b><span>Offline: trip pages network-first, assets &amp; photos cache-first</span></div>
+    <div class="box"><b>3D globe</b><span>Three.js, loaded only if WebGL works</span></div>
+   </div></div>
+   <div class="arrow">↓ HTTPS · GET pages · POST server actions</div>
+   <div class="layer"><div class="lbl">Next.js 15 app</div><div class="row">
+    <div class="box req"><b>RSC pages</b><span>~25 routes: country, plan, trip, today, collect, passport…</span></div>
+    <div class="box req"><b>Server actions</b><span>Writes: plan trip, tick progress, log spend, join trip</span></div>
+    <div class="box"><b>Route handlers</b><span>/api/image proxy, /api/uploads, /api/auth</span></div>
+    <div class="box"><b>Cross-cutting</b><span>Auth.js sessions · <code>canEdit</code> · rate limits · validation</span></div>
+   </div></div>
+   <div class="arrow">↓ function calls (same process)</div>
+   <div class="layer"><div class="lbl">Domain modules</div><div class="row">
+    <div class="box req"><b>trip</b><span>planner, notes, describe, access, members, expenses</span></div>
+    <div class="box"><b>destination</b><span>countries, regions, cities, places, seasons</span></div>
+    <div class="box"><b>passport · souvenir</b><span>progress, memories, collectibles</span></div>
+    <div class="box"><b>media · weather</b><span>photos, uploads, forecasts</span></div>
+    <div class="box"><b>candidates · ratelimit</b><span>reported places, limits</span></div>
+    <div class="box opt"><b>ai</b><span>optional Claude calls, validated</span></div>
+   </div></div>
+   <div class="arrow">↓ SQL · cache · files · HTTP</div>
+   <div class="layer"><div class="lbl">Stores &amp; services</div><div class="row">
+    <div class="box req"><b>PostgreSQL + PostGIS</b><span>source of truth, geometry(Point,4326)</span></div>
+    <div class="box opt"><b>Redis</b><span>cache + rate-limit counters, degrades to a miss</span></div>
+    <div class="box"><b>Local uploads/</b><span>UUID-named images (S3/R2-ready seam)</span></div>
+    <div class="box"><b>Wikidata · Commons</b><span>verified photos by QID</span></div>
+    <div class="box"><b>Open-Meteo</b><span>16-day forecast, no key</span></div>
+    <div class="box opt"><b>SMTP · Claude</b><span>magic links (console locally) · AI if keyed</span></div>
+   </div></div>
+   <div class="legend"><span><i></i>on the main request path</span><span><i class="o"></i>optional — the app works without it</span></div>
+  </div>
+ </div>
+</header>
+
+<section class="band alt" id="pitch"><div class="wrap read">
+ <h2>The pitch, in three lengths</h2>
+ <p><b>One line.</b> A travel app that plans a trip you can physically walk, works without signal on the road, and turns the trip into a keepsake passport.</p>
+ <p><b>Thirty seconds.</b> Most itinerary tools list places; they don't know that two valleys 150 km apart are a ten-hour mountain drive. Destiny's planner costs every leg — distance, terrain from real elevations, and how you're travelling — so it never promises an impossible day and tells you how many days a trip really needs. On the road it shows today's stops, weather, altitude warnings and your real spending, offline. Afterwards your ticked places, photos and collected stamps become a printable passport.</p>
+ <p><b>Two minutes — the engineering story.</b> It's a modular monolith in Next.js with Postgres + PostGIS. The planner is a pure, deterministic function — no LLM — so it's unit-tested and free to run; AI is an optional layer that can only <i>propose</i> inputs and is validated before use. Every external dependency degrades gracefully: no Redis means cache misses, no WebGL means a plain map, no API key means no AI, no signal means the service worker serves saved pages. Data quality is a first-class constraint: every place is pinned to a verified Wikidata entity because name search once put a Jerusalem photo on a Xi'an attraction.</p>
+</div></section>
+
+<section class="band" id="journey"><div class="wrap">
+ <h2>The user journey and where it lives</h2>
+ <div class="journey">
+  <div class="stage"><b>Discover</b>Globe → country → region map → city → places. <code>/</code>, <code>/country/…</code></div>
+  <div class="stage"><b>Plan</b>Describe the trip or tick places; costed itinerary. <code>/country/[c]/plan</code>, <code>/trip/[slug]</code></div>
+  <div class="stage"><b>Experience</b>Today's stops, weather, spend, notes, offline. <code>/trip/[slug]/today</code></div>
+  <div class="stage"><b>Remember</b>Tick what you saw, add memories, open the passport. <code>/collect</code>, <code>/passport</code></div>
+ </div>
+ <div class="read">
+ <p>Supporting surfaces: <code>/trips</code> (my and shared trips), <code>/profile</code> (avatar, stats), <code>/trip/[slug]/join</code> (co-traveller invite), <code>/trip/[slug]/guide</code> (plan summary and refinements), <code>/admin/candidates</code> (moderation), <code>/offline</code> (service-worker fallback).</p>
+ </div>
+</div></section>
+
+<section class="band alt" id="stack"><div class="wrap">
+ <h2>Technology choices and why</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Layer</th><th>Choice</th><th>Why this, not the alternative</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Layer">Web framework</td><td data-l="Choice">Next.js 15 App Router, React 19, TypeScript</td><td data-l="Why">Server Components render data-heavy pages on the server with no client fetch waterfall; server actions give typed writes without a separate API layer.</td></tr>
+   <tr><td data-l="Layer">Database</td><td data-l="Choice">PostgreSQL 17 + PostGIS</td><td data-l="Why">Relational data (trips, users, progress) and geospatial queries (distance, centroids, clustering) in one store with transactions. No separate geo service.</td></tr>
+   <tr><td data-l="Layer">ORM / SQL</td><td data-l="Choice">Drizzle (schema + migrations), raw <code>sql``</code> for queries</td><td data-l="Why">Schema as TypeScript, generated migrations; hand-written SQL where PostGIS functions matter, still parameterised.</td></tr>
+   <tr><td data-l="Layer">Auth</td><td data-l="Choice">Auth.js v5, email magic links, DB sessions</td><td data-l="Why">No passwords to store; sessions revocable server-side. Locally the link prints to the console.</td></tr>
+   <tr><td data-l="Layer">Cache</td><td data-l="Choice">Redis (optional)</td><td data-l="Why">Photo lookups, weather, global rate-limit counters. Every call degrades to a miss, so it is never a dependency.</td></tr>
+   <tr><td data-l="Layer">3D</td><td data-l="Choice">react-globe.gl / Three.js, dynamically imported</td><td data-l="Why">Keeps Three.js out of the first bundle (home ≈108 kB first load); a WebGL probe falls back to links.</td></tr>
+   <tr><td data-l="Layer">Styling</td><td data-l="Choice">Tailwind CSS with design tokens</td><td data-l="Why">One "Organic" theme (paper, forest, clay) defined once; complete class strings so purge sees them.</td></tr>
+   <tr><td data-l="Layer">Testing / CI</td><td data-l="Choice">Vitest; GitHub Actions</td><td data-l="Why">CI spins up PostGIS, migrates, seeds, typechecks, lints, tests and builds on every push.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="modules"><div class="wrap">
+ <h2>A modular monolith: one deployable, clear modules</h2>
+ <div class="read">
+ <p>Everything ships as one Next.js app, but code is split by domain under <code>src/modules/*</code>. Pages and actions call modules; modules own their SQL. This is deliberate: a small team gets one deploy, one database transaction boundary and no network hops, while the module seams mark where services could be split later (AI, passport generation and media are the first candidates).</p>
+ </div>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Module</th><th>Owns</th><th>Notable design point</th></tr></thead>
+  <tbody>
+   <tr><td data-l="Module">trip</td><td data-l="Owns">planner, describe (text → settings), notes, access, members, expenses, prefill, today</td><td data-l="Note">Pure functions for all rules, so they are tested without a database.</td></tr>
+   <tr><td data-l="Module">destination</td><td data-l="Owns">country/region/city/place queries, seasons &amp; events, region shapes</td><td data-l="Note">Camera opens on <code>ST_Centroid(ST_Collect(cities))</code> so the right side of the globe faces you.</td></tr>
+   <tr><td data-l="Module">passport</td><td data-l="Owns">progress (what you ticked), memories</td><td data-l="Note">Records what you <i>did</i>, not what was scheduled: scheduled ∪ chosen places.</td></tr>
+   <tr><td data-l="Module">souvenir</td><td data-l="Owns">collectibles per place (stamps, park passports, books)</td><td data-l="Note">Each carries <code>where_to_get</code>; only real, verifiable items are seeded.</td></tr>
+   <tr><td data-l="Module">media</td><td data-l="Owns">Wikimedia photo resolution, image proxy, uploads, Redis cache</td><td data-l="Note">Storage is one module + one route, so moving to S3/R2 is a local change.</td></tr>
+   <tr><td data-l="Module">weather</td><td data-l="Owns">Open-Meteo forecast, WMO code labels, warnings</td><td data-l="Note">Only coordinates leave the server; cached 1 h per ~1 km cell.</td></tr>
+   <tr><td data-l="Module">candidates</td><td data-l="Owns">traveller-reported places</td><td data-l="Note">Never joined into <code>places</code>; clustered with <code>ST_ClusterDBSCAN</code> for moderators.</td></tr>
+   <tr><td data-l="Module">ratelimit</td><td data-l="Owns">fixed-window limits per user or IP</td><td data-l="Note">Redis <code>INCR</code> + <code>EXPIRE NX</code>; bounded in-memory fallback.</td></tr>
+   <tr><td data-l="Module">ai (optional)</td><td data-l="Owns">Claude calls for interpretation and narration</td><td data-l="Note">Output validated by the same rules as user input; off without a key.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section class="band alt" id="data"><div class="wrap">
+ <h2>Data model</h2>
+ <div class="two">
+  <div>
+   <h3 style="margin-top:0">Reference data (seeded)</h3>
+   <pre>countries ─┬─ regions        (state / province / UT)
+           └─ cities ──────── places ─┬─ collectibles
+              region_id ↑              ├─ events  (months may wrap Dec→Feb)
+              elevation_m              └─ activities (minutes drive packing)</pre>
+   <p>Hierarchy <b>country → region → city → place</b>. Coordinates are <code>geometry(Point, 4326)</code> in [lng, lat] order; distance queries cast to <code>::geography</code> to get metres. Every place carries a Wikidata QID.</p>
+  </div>
+  <div>
+   <h3 style="margin-top:0">User data</h3>
+   <pre>users ─┬─ sessions, accounts      (Auth.js)
+       └─ trips ─┬─ plan (jsonb)   (denormalised itinerary)
+                 ├─ trip_progress (ticked places/collectibles)
+                 ├─ memories      (photos, notes)
+                 ├─ expenses      (logged spend)
+                 └─ trip_members  (co-travellers)
+place_candidates  (reported places, private)</pre>
+   <p><code>trips.user_id</code> is nullable: a trip planned signed out is editable by anyone with its unguessable link.</p>
+  </div>
+ </div>
+ <div class="read">
+ <div class="callout"><b>Key decision: the plan is stored as JSON.</b> A saved itinerary is a snapshot — days, places, travel legs, notes — in <code>trips.plan</code>. If seed data changes later, a traveller's printed plan doesn't silently rewrite itself. The cost: the plan references place ids, so seeding must keep ids stable (it upserts on natural slugs; it once deleted and re-inserted, and the cascade wiped every trip).</div>
+ <p>Indexes worth naming: GiST on every location; unique <code>(city_id, slug)</code> style natural keys that make the seed idempotent; <code>trips_slug_idx</code> for URL lookup; <code>trip_members (trip_id, user_id)</code> unique.</p>
+ </div>
+</div></section>
+
+<section class="band" id="planner"><div class="wrap read">
+ <h2>The core algorithm: a planner you can walk</h2>
+ <p><code>planTrip()</code> is a pure, deterministic function: chosen places grouped by city, a day budget, interests, an origin and a travel mode in; days out. No LLM — so it is testable, free and repeatable.</p>
+ <ol class="steps">
+  <li><b>Score and rank.</b> Places score by interest match (+10), hidden gems (+3), headline attractions (+2). Cities rank by total relevance.</li>
+  <li><b>Order the route.</b> Start at the city nearest the origin, then nearest-neighbour, so the route doesn't criss-cross the country.</li>
+  <li><b>Cost every leg.</b> <code>travelEstimate</code>: haversine distance × a detour factor, at a speed for the mode and terrain (below).</li>
+  <li><b>Budget days.</b> Legs over 6 h become whole travel days (multi-day for long hauls), charged against the requested days first; the least relevant cities drop if it doesn't fit.</li>
+  <li><b>Pack days.</b> Never two cities in a day, never over 8 h of sightseeing plus arrival travel, never a place twice.</li>
+  <li><b>Bring them home.</b> The return leg is a day of its own, or tacked onto the last day if short.</li>
+  <li><b>Advise.</b> <code>daysNeededFor</code> re-runs the planner with growing day counts until everything fits — "this trip needs 5 days" — using the planner itself, so the advice can't disagree with the plan.</li>
+ </ol>
+ <h3>The travel model</h3>
+ <div class="scroll"><table>
+  <thead><tr><th>Rule</th><th>Value</th><th>Why it exists</th></tr></thead>
+  <tbody>
+   <tr><td>Hill country</td><td>city ≥ 1,000 m (Wikidata P2044)</td><td>Replaced "north of 30° latitude", which made Rome→Florence 9.9 h by train.</td></tr>
+   <tr><td>Both ends in hills</td><td>detour 1.7, hill speed</td><td>Mountain road all the way.</td></tr>
+   <tr><td>One end in hills</td><td>detour 1.5, average speed, same both ways</td><td>Delhi→Kaza and Kaza→Delhi are the same road.</td></tr>
+   <tr><td>Road speeds (plain / hill)</td><td>car 65/30 · bus 55/28 · bike 55/25 · train 70/40 km/h</td><td>A rider stops sooner: bike 8 h of travel per day, car 11.</td></tr>
+   <tr><td>Train, per country</td><td>CN, JP 200 · IT 150 · IN 70 km/h</td><td>High-speed rail is not Indian Railways.</td></tr>
+   <tr><td>Flight</td><td>1.2 h + km/700 + 3 h airports (+4 h to a hill town)</td><td>Inferred only when no mode is stated and distance &gt; 400 km.</td></tr>
+  </tbody>
+ </table></div>
+ <p><b>Complexity.</b> Route ordering is O(c²) for c cities, packing is O(p) for p places; <code>daysNeededFor</code> runs the planner up to 30 times and the mode comparison runs it for 5 modes. With tens of cities this is microseconds, so it runs in the request. The deliberate bias is pessimism: overestimating a journey costs an easy afternoon; underestimating strands someone at a closed pass.</p>
+</div></section>
+
+<section class="band alt" id="flows"><div class="wrap read">
+ <h2>Key flows</h2>
+ <h3>Planning a trip</h3>
+ <ol class="steps">
+  <li>Optional: "Tell us about your trip" — free text is parsed by rules (<code>describe.ts</code>) into days, budget, month, mode, diet, interests, origin and region, validated, and returned as URL prefill for the form.</li>
+  <li>The traveller ticks places; <code>ModePicker</code> calls a server action that re-runs the planner for all five modes and shows the days each needs.</li>
+  <li>Submit → server action: rate-limit, validate, load cities with coordinates and elevations, <code>planTrip</code> + <code>daysNeededFor</code>, insert the trip with its plan JSON, redirect to <code>/trip/[slug]</code>.</li>
+  <li>The itinerary page adds notes built from data (altitude, road days, pacing, seasons, events, collectibles) at render time.</li>
+ </ol>
+ <h3>A photo, from QID to pixels</h3>
+ <ol class="steps">
+  <li>A place has a verified Wikidata QID. On first render, its image (P18) is resolved and the Commons URL cached on the row with <code>photo_fetched_at</code>; misses are recorded so they aren't retried every render.</li>
+  <li>The page links <code>/api/image?url=…</code>. The proxy accepts only <code>commons.wikimedia.org/wiki/Special:FilePath/</code> URLs (no open proxy / SSRF) and refetches with a descriptive User-Agent — Wikimedia serves hotlinkers a silent placeholder.</li>
+  <li>Rows refresh every 30 days; the service worker caches images for offline use.</li>
+ </ol>
+ <h3>Joining someone's trip</h3>
+ <ol class="steps">
+  <li>The owner generates <code>invite_token</code> (18 random bytes, base64url). Rotating it revokes all old links.</li>
+  <li>The guest opens the link and presses Join (a POST; opening a link or a link preview never joins).</li>
+  <li>The action re-checks sign-in, rate limit, compares the token in constant time, inserts <code>trip_members</code>. From then on <code>canEditTrip(owner, viewer, isMember)</code> grants edit.</li>
+ </ol>
+ <h3>Offline on the road</h3>
+ <p>"Save for offline" messages the service worker a list of the trip's pages; it fetches each, stores it, scans the HTML for <code>/api/image</code> and upload URLs and caches those too. Navigations are network-first with cache fallback; React Server Component payloads are never cached (they depend on router state), so offline navigation falls back to a full page load served from cache.</p>
+</div></section>
+
+<section class="band" id="cross"><div class="wrap read">
+ <h2>Security, reliability and operations</h2>
+ <ul>
+  <li><b>Authorization in one place.</b> <code>canEditTrip</code> is a pure, tested rule; it runs on render <i>and again inside every server action</i>, because a rendered button is not a permission.</li>
+  <li><b>Input validation at the edge of every write</b>: expenses, prefill, descriptions, reported places, AI output — all through small pure validators with tests.</li>
+  <li><b>Uploads</b>: size-capped, type checked by magic bytes (not the browser's claim), stored under generated UUIDs only, served with <code>nosniff</code> and a sandbox CSP.</li>
+  <li><b>Rate limiting</b>: per user or IP, fixed window in Redis, in-memory fallback so it never fails open to unlimited.</li>
+  <li><b>No open proxy</b>: the image route allow-lists one upstream path.</li>
+  <li><b>Graceful degradation</b>: Redis, WebGL, SMTP, the AI key, weather and the network are all optional; each failure has a designed fallback.</li>
+  <li><b>Connection pool</b> cached on <code>globalThis</code> so dev hot reload doesn't exhaust Postgres's 100 connections.</li>
+  <li><b>Testing</b>: 105 unit tests on rules; end-to-end flows were exercised in a real browser (sharing, access, offline, uploads); CI runs migrate → seed → typecheck → lint → test → build.</li>
+ </ul>
+ <p><b>Honest gaps:</b> no error tracking or tracing yet (Sentry / OpenTelemetry planned), no background job queue (AI narration runs in Next's <code>after()</code>), uploads on local disk.</p>
+</div></section>
+
+<section class="band alt" id="quality"><div class="wrap read">
+ <h2>Data quality as an engineering constraint</h2>
+ <p>A travel app that is wrong sends someone somewhere at a cost. Three rules follow from real incidents:</p>
+ <ul>
+  <li><b>Identity by QID, never by name.</b> "Muslim Quarter" resolved to Jerusalem; "Agra" to a genus of insects. Every place is seeded with a Wikidata id whose label and description were checked; a place without one shows a gradient, which is the correct outcome.</li>
+  <li><b>A place more than ~60 km from its city becomes its own city</b>, because the planner only costs travel between cities.</li>
+  <li><b>Never invent</b>: collectibles, seasons and events are seeded only when real; visa rules link to the government source; traveller reports are private candidates until a human promotes them, with corroboration counted as distinct reporters within ~300 m.</li>
+ </ul>
+ <p>India covers all 36 states and union territories (129 cities, 445 places), sourced from Wikidata coordinates and elevations, checked by SQL for distance outliers and by sampling QIDs against live labels.</p>
+</div></section>
+
+<section class="band" id="ai"><div class="wrap read">
+ <h2>Where AI fits — and where it doesn't</h2>
+ <p>The planner deliberately isn't an LLM. AI is an optional layer (off unless <code>ANTHROPIC_API_KEY</code> is set) with two narrow jobs: read a free-text description into planner settings, and narrate a finished plan. The principle: <b>the model proposes, the application decides.</b> Output is requested as structured JSON, then validated by the same code that validates user input — an origin must be a seeded city, a day note must match a real plan day, food tips may name dishes but never restaurants or prices. If the key is absent or a call fails, the free rule-based reader and data-driven notes do the job.</p>
+ <p>Why: cost per request, testability and truthfulness. A deterministic core is reproducible in a unit test; a generated itinerary is not.</p>
+</div></section>
+
+<section class="band alt" id="scale"><div class="wrap read">
+ <h2>How it would scale</h2>
+ <div class="scroll"><table>
+  <thead><tr><th>Pressure</th><th>First move</th><th>Later</th></tr></thead>
+  <tbody>
+   <tr><td>Read traffic on country / city pages</td><td>Cache rendered pages (ISR) — reference data changes only on seed</td><td>CDN in front; read replicas</td></tr>
+   <tr><td>Uploads</td><td>Swap <code>storage.ts</code> to S3/R2 with presigned URLs</td><td>Image resizing on a worker</td></tr>
+   <tr><td>Slow work (AI notes, PDFs, image processing)</td><td>Job table + worker (<code>FOR UPDATE SKIP LOCKED</code>) or BullMQ on the existing Redis</td><td>Split AI / media into services</td></tr>
+   <tr><td>Planner CPU</td><td>Already pure and fast; memoise mode estimates per selection</td><td>Run in a worker pool if routes grow to hundreds of cities</td></tr>
+   <tr><td>Rate limits across instances</td><td>Already global when Redis is present</td><td>Sliding window / token bucket</td></tr>
+   <tr><td>Observability</td><td>Sentry + OpenTelemetry traces per action</td><td>SLOs on plan latency and error rate</td></tr>
+  </tbody>
+ </table></div>
+ <p>Splitting into services is a response to a measured need, not a starting point: the module seams already exist, so a split is moving a folder behind an API, not a rewrite.</p>
+</div></section>
+
+<section class="band" id="tradeoffs"><div class="wrap read">
+ <h2>Trade-offs I'd defend</h2>
+ <ul>
+  <li><b>Monolith over microservices</b> — one deploy, transactional writes, no network failure modes between modules; seams are kept for later.</li>
+  <li><b>Rules over an LLM for planning</b> — testable, free, explainable; loses flexibility on unusual requests.</li>
+  <li><b>Denormalised plan JSON</b> — stable itineraries; requires id-stable seeding.</li>
+  <li><b>Straight-line distance with heuristics, not routing</b> — no routing API cost or key; doesn't know about closed passes or missing railways, so it's pessimistic by design.</li>
+  <li><b>Unowned trips editable by link</b> — zero-friction planning; mitigated by unguessable slugs and ownership on sign-in.</li>
+  <li><b>Server-rendered pages</b> — fast first paint and simple data loading; interactivity is limited to small client islands.</li>
+ </ul>
+ <h3>What I'd build next</h3>
+ <ul>
+  <li>Per-leg travel mode (fly in, drive around) and seasonal road closures.</li>
+  <li>Verified train fares from the published Indian Railways formula.</li>
+  <li>Background jobs, observability, S3 uploads before any public launch.</li>
+  <li>Passport from photos without an itinerary, then printed keepsakes — the first paid feature.</li>
+ </ul>
+</div></section>
+
+<section class="band alt qa" id="qa"><div class="wrap read">
+ <h2>Interview questions, with answers</h2>
+ <details open><summary>Walk me through what happens when a user plans a trip.</summary><p>A server action validates the form, rate-limits the caller, loads the chosen places with their cities' coordinates and elevations, runs the pure planner (route order, travel costing, day packing, return leg), runs it again to find how many days the selection really needs, stores the trip with the plan as JSON, and redirects. The itinerary page then renders notes from data — altitude, road days, seasons — at read time.</p></details>
+ <details><summary>Why PostGIS instead of computing distances in code?</summary><p>Geospatial work stays next to the data: <code>ST_Distance</code> on geography for metres, <code>ST_Centroid</code> to aim the globe, GiST indexes for nearest-place lookups, <code>ST_ClusterDBSCAN</code> to group reports of the same spot. The planner itself uses haversine in code because it's a pure function over a handful of cities already in memory.</p></details>
+ <details><summary>How do you make sure users can't edit each other's trips?</summary><p>One rule, <code>canEditTrip(ownerId, viewerId, isMember)</code>, unit-tested, and checked twice: when rendering, and again inside every server action — the render isn't a security boundary. Joining requires a POST with a secret compared in constant time, and the owner can rotate it.</p></details>
+ <details><summary>What was the hardest bug?</summary><p>Two good ones. The planner decided "mountains" by latitude, which was right for the Himalaya and wrong everywhere else — Rome to Florence came out at 9.9 hours by train. Replacing it with real elevations and per-country rail speeds fixed it, with tests pinning both cases. And the seed script deleted and re-created countries; the foreign-key cascade silently deleted every user's trips. It now upserts on natural keys and a test run proves ids and trips survive.</p></details>
+ <details><summary>How does it work offline?</summary><p>A service worker: network-first for trip pages with a cache fallback, cache-first for static assets and photos, an explicit "Save for offline" that pre-fetches a trip's day pages and the images they reference, and an offline fallback page. RSC payloads aren't cached because they depend on client router state.</p></details>
+ <details><summary>How would you scale it to a million users?</summary><p>Reference pages are almost static, so cache them at the edge. Move uploads to object storage, put slow work on a queue, add read replicas, and add tracing before optimising anything. The planner is CPU-cheap and stateless, so it scales horizontally with the app. Split services only where measurements say so — AI and media first.</p></details>
+ <details><summary>Why not let an LLM plan the trip?</summary><p>Cost per request, reproducibility and truth. A deterministic planner can be unit-tested and costs nothing; a model can invent a restaurant or a festival. AI is allowed only to propose inputs or explanation, and its output passes the same validators as user input.</p></details>
+ <details><summary>How do you keep the data trustworthy?</summary><p>Identity by Wikidata QID, never by name; every QID checked against its label; coordinates and elevations from Wikidata; automated checks for places far from their city; only verifiable collectibles and events; user reports kept private until a person verifies them.</p></details>
+ <details><summary>What would you do differently?</summary><p>Add observability and a job queue earlier, keep migrations generated from day one (some were hand-written and the snapshot drifted), and make the seed id-stable from the start.</p></details>
+</div></section>
+
+<footer class="band"><div class="wrap read"><p class="meta">Source: the Destiny repository, branch <code>feature/travel-companion-expansion</code>, December 2026. Counts and rules are taken from the code and seed data at that commit.</p></div></footer>
+</body>
+</html>

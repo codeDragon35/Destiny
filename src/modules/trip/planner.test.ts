@@ -158,14 +158,51 @@ describe("planTrip", () => {
     expect(nature.days[0].cityName).not.toBe("Delhi");
   });
 
-  it("reports unfilled days rather than silently returning a shorter trip", () => {
+  it("keeps every day asked for: leftover days become free days, not a shorter trip", () => {
     const plan = planTrip({
       days: 6,
       interests,
       placesByCity: [city("Rome", ROME, [place("culture"), place("food")])],
     });
-    expect(plan.days.length).toBeLessThan(6);
-    expect(plan.unfilledDays).toBe(6 - plan.days.length);
+    expect(plan.days).toHaveLength(6);
+    expect(plan.unfilledDays).toBe(0);
+    expect(plan.days.filter((d) => d.places.length > 0)).toHaveLength(2);
+    expect(plan.days.filter((d) => d.free)).toHaveLength(4);
+    // Places are spread out, one a day, before any free day.
+    expect(plan.days[0].places).toHaveLength(1);
+    expect(plan.days[1].places).toHaveLength(1);
+  });
+
+  it("plans a week in Dharamshala from Chandigarh by train with two places as a week", () => {
+    const CHANDIGARH = { lat: 30.73, lng: 76.78, elevationM: 321 };
+    const plan = planTrip({
+      days: 7,
+      interests: ["nature"],
+      placesByCity: [city("Dharamshala", DHARAMSHALA, [place("nature"), place("culture")])],
+      origin: { name: "Chandigarh", ...CHANDIGARH },
+      mode: "train",
+    });
+    expect(plan.days).toHaveLength(7);
+    expect(plan.days.every((d) => d.cityName === "Dharamshala")).toBe(true);
+    expect(plan.days.flatMap((d) => d.places)).toHaveLength(2);
+    // Arrives on day 1, goes home after day 7.
+    expect(plan.days[0].travel?.fromCityName).toBe("Chandigarh");
+    expect(plan.days[6].returnLeg?.toCityName).toBe("Chandigarh");
+  });
+
+  it("gives extra days to the city that best matches the interests", () => {
+    const plan = planTrip({
+      days: 6,
+      interests: ["nature"],
+      placesByCity: [
+        city("Delhi", DELHI, [place("culture")]),
+        city("Dharamshala", DHARAMSHALA, [place("nature")]),
+      ],
+      mode: "car",
+    });
+    const free = plan.days.filter((d) => d.free);
+    expect(free.length).toBeGreaterThan(0);
+    expect(free.every((d) => d.cityName === "Dharamshala")).toBe(true);
   });
 
   it("returns an empty plan, not a crash, when there is nothing to plan", () => {

@@ -16,7 +16,7 @@ export default function CollectibleBadge({ item }: { item: Collectible }) {
   const k = kindOf(item.kind);
   return (
     <div className="flex h-full flex-col rounded-xl border border-clay/20 bg-clay/[0.04] p-5">
-      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-clay">
+      <div className="flex items-center gap-2 text-xs text-clay font-semibold">
         <span aria-hidden>{k.icon}</span>
         {k.label}
       </div>

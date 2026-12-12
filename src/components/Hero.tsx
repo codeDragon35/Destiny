@@ -38,26 +38,29 @@ export default function Hero({
           style={{
             background: `radial-gradient(120% 90% at 20% 10%, hsl(${hue} 55% 28%), transparent 60%),
                          radial-gradient(100% 80% at 85% 30%, hsl(${(hue + 45) % 360} 50% 24%), transparent 55%),
-                         #173F35`,
+                         #123F7A`,
           }}
         />
       )}
 
-      {/* Keeps text legible over any photo. */}
-      <div className="absolute inset-0 bg-gradient-to-t from-forest/85 via-forest/45 to-forest/15" />
+      {/* Keeps text legible over any photo without tinting it: dark only where
+          the title sits, the rest of the picture at full colour. */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />
 
       <div className="relative mx-auto flex h-full max-w-6xl flex-col justify-end px-6 pb-12 sm:px-10 sm:pb-16">
-        {kicker}
-        <h1 className="mt-4 font-display text-5xl font-semibold leading-[1.05] tracking-tight text-cream sm:text-7xl">
+        {/* Pages pass their own back link and counts; on a photo they must be
+            white whatever colour the page gave them. */}
+        <div className="hero-kicker">{kicker}</div>
+        <h1 className="mt-4 max-w-4xl font-display text-[clamp(2.5rem,7vw,5.5rem)] font-black leading-[0.98] tracking-[-0.03em] text-white">
           {title}
         </h1>
         {summary && (
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-cream/85">{summary}</p>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/90">{summary}</p>
         )}
       </div>
 
       {photo?.credit && (
-        <p className="absolute bottom-3 right-4 text-[11px] text-cream/60">
+        <p className="absolute bottom-3 right-4 text-xs text-white/70">
           Photo: {photo.credit}
         </p>
       )}

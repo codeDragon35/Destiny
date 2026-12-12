@@ -16,7 +16,7 @@ export default async function PlanIndexPage() {
     <div className="flex min-h-dvh bg-paper">
       <Sidebar />
       <main className="min-w-0 flex-1 px-6 py-10 sm:px-10">
-        <p className="text-xs uppercase tracking-[0.18em] text-clay">Plan</p>
+        <p className="text-xs text-clay font-semibold">Plan</p>
         <h1 className="animate-float-in mt-3 font-display text-4xl text-forest sm:text-5xl">
           Where are you going?
         </h1>

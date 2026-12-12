@@ -42,7 +42,7 @@ export default async function RegionPage({
           ← {country.name}
         </Link>
 
-        <p className="mt-6 text-xs uppercase tracking-[0.18em] text-clay">{region.kind}</p>
+        <p className="mt-6 text-xs text-clay font-semibold">{region.kind}</p>
         <h1 className="animate-float-in mt-2 font-display text-4xl text-forest sm:text-5xl">
           {region.name}
         </h1>

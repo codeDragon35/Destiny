@@ -44,8 +44,7 @@ export default async function Sidebar() {
         />
       </Link>
     </nav>
-    <div aria-hidden className="h-16 w-0 shrink-0 md:hidden" />
-    <nav className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col items-center justify-between bg-forest py-5 md:flex">
+    <nav className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col items-center justify-between bg-forest py-5 md:flex print:hidden">
       <div className="flex flex-col items-center gap-6">
         <Link
           href="/"

@@ -10,7 +10,7 @@ const Globe = dynamic(() => import("./Globe"), {
   ssr: false,
   loading: () => (
     <div className="flex h-full w-full items-center justify-center">
-      <p className="animate-pulse text-sm text-neutral-600">Loading the world…</p>
+      <p className="animate-pulse text-sm text-white/75">Loading the world…</p>
     </div>
   ),
 });
@@ -47,7 +47,7 @@ export default function GlobeShell({ available }: { available: GlobeCountry[] })
   if (supported === null) {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <p className="animate-pulse text-sm text-neutral-600">Loading the world…</p>
+        <p className="animate-pulse text-sm text-white/75">Loading the world…</p>
       </div>
     );
   }
@@ -57,7 +57,7 @@ export default function GlobeShell({ available }: { available: GlobeCountry[] })
   if (!supported) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-5 px-4 text-center">
-        <p className="max-w-[30ch] text-sm text-neutral-600">
+        <p className="max-w-[30ch] text-sm text-white/85">
           {lost
             ? "The 3D globe stopped — your browser dropped its graphics context. Everything still works; pick a country to explore."
             : "The 3D globe needs WebGL, which this browser has turned off. Everything still works — pick a country to explore."}
@@ -67,7 +67,7 @@ export default function GlobeShell({ available }: { available: GlobeCountry[] })
             <Link
               key={c.code}
               href={`/country/${c.slug}`}
-              className="rounded-full border border-forest/25 bg-cream px-5 py-2 font-display text-sm text-forest shadow-sm transition hover:bg-surface"
+              className="rounded-md bg-white px-5 py-2 text-sm font-bold text-forest shadow-sm transition hover:bg-accent-100"
             >
               {c.name}
             </Link>

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Discover, plan, experience and remember your journey.",
     start_url: "/trips",
     display: "standalone",
-    background_color: "#F5EAD8",
-    theme_color: "#173F35",
+    background_color: "#FFFFFF",
+    theme_color: "#123F7A",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

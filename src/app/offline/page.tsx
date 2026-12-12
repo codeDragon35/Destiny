@@ -7,7 +7,7 @@ export default function OfflinePage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-paper px-6">
       <div className="max-w-md text-center">
-        <p className="text-xs uppercase tracking-[0.18em] text-clay">No signal</p>
+        <p className="text-xs text-clay font-semibold">No signal</p>
         <h1 className="mt-3 font-display text-4xl text-forest">This page isn&apos;t saved</h1>
         <p className="mt-4 text-neutral-700">
           Trips you&apos;ve opened, or saved with &ldquo;Save for offline&rdquo;, still work without

@@ -40,8 +40,8 @@ export default async function HiddenMapPage({
     <div className="flex min-h-dvh bg-paper">
       <Sidebar />
       <main className="min-w-0 flex-1 px-6 py-10 sm:px-10">
-        <p className="text-xs uppercase tracking-[0.18em] text-clay">
-          Hidden places · {here.length} of {country.placeCount}
+        <p className="text-xs text-clay font-semibold">
+          {here.length} hidden places of {country.placeCount}
         </p>
         <h1 className="animate-float-in mt-3 font-display text-4xl text-forest sm:text-5xl">
           {country.name}
@@ -90,7 +90,7 @@ export default async function HiddenMapPage({
                       )}
                     </span>
                     <span className="min-w-0 py-3 pr-4">
-                      <span className="text-[11px] uppercase tracking-wide text-leaf-700">
+                      <span className="text-[11px] text-leaf-700 font-semibold">
                         {place.cityName} · hidden
                       </span>
                       <span className="mt-0.5 block font-display text-lg text-forest">

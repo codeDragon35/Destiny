@@ -115,4 +115,10 @@ describe("buildTripNotes", () => {
     expect([...n.days.values()].flat().join(" ")).not.toMatch(/sits at|first light/);
     expect(n.overview.join(" ")).not.toMatch(/Highest/);
   });
+
+  it("counts free days in the overview", () => {
+    const withFree = [...days, { day: 5, cityName: "Shimla", places: [], free: true }];
+    const n = buildTripNotes({ ...base, days: withFree });
+    expect(n.overview.join(" ")).toMatch(/1 free day with nothing scheduled/);
+  });
 });

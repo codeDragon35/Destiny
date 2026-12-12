@@ -44,7 +44,7 @@ export default async function JoinTripPage({
   return (
     <main className="grid min-h-dvh place-items-center bg-paper px-6">
       <div className="max-w-md text-center">
-        <p className="text-xs uppercase tracking-[0.18em] text-clay">You&apos;re invited</p>
+        <p className="text-xs text-clay font-semibold">You&apos;re invited</p>
         <h1 className="mt-3 font-display text-4xl text-forest">
           Join a {trip.days}-day trip to {trip.countryName}
         </h1>

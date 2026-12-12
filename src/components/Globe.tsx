@@ -17,10 +17,13 @@ export type GlobeCountry = {
   lng: number;
 };
 
-const SPACE = "#E1EECC";
-const JADE = "#173F35";
-const MIDNIGHT = "#CCDBB2";
-const SOFT_GRAY = "#645C50";
+// Route-map theme: the globe sits on a signage-blue panel. Countries you can
+// explore are lit white, orange under the pointer; the rest stay faint.
+const SPACE = "#123F7A";
+const JADE = "#9CC3F0"; // atmosphere glow
+const MIDNIGHT = "#2C5C99"; // ocean
+const SOFT_GRAY = "#6B6E6B";
+const LABEL_LIVE = "#C24E0C";
 
 export default function Globe({
   available,
@@ -111,12 +114,12 @@ export default function Globe({
           polygonsData={features}
           polygonCapColor={(f) => {
             const feat = f as CountryFeature;
-            if (feat === hovered) return isAvailable(feat) ? "#C67139" : "rgba(100,92,80,0.35)";
-            return isAvailable(feat) ? "rgba(23,63,53,0.78)" : "rgba(100,92,80,0.16)";
+            if (feat === hovered) return isAvailable(feat) ? "#F08A24" : "rgba(255,255,255,0.3)";
+            return isAvailable(feat) ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.14)";
           }}
-          polygonSideColor={() => "rgba(23,63,53,0.35)"}
+          polygonSideColor={() => "rgba(255,255,255,0.25)"}
           polygonStrokeColor={(f) =>
-            isAvailable(f as CountryFeature) ? "#173F35" : "rgba(100,92,80,0.25)"
+            isAvailable(f as CountryFeature) ? "#FFFFFF" : "rgba(255,255,255,0.22)"
           }
           polygonAltitude={(f) => (f === hovered ? 0.06 : 0.01)}
           onPolygonHover={(f) => setHovered((f as CountryFeature) ?? null)}
@@ -133,7 +136,7 @@ export default function Globe({
           <span className="text-forest">{hovered.properties.name}</span>
           <span
             className="ml-3 text-xs"
-            style={{ color: isAvailable(hovered) ? JADE : SOFT_GRAY }}
+            style={{ color: isAvailable(hovered) ? LABEL_LIVE : SOFT_GRAY }}
           >
             {isAvailable(hovered) ? "Explore →" : "Coming soon"}
           </span>
